@@ -6,7 +6,7 @@ Lektion 10 der Reihe «Künstliche Intelligenz», 45 Minuten, etwa 24 SuS. Sie b
 
 1. `https://maenschlich.schaffner.xyz/lehrer` öffnen, Lehrpersonen-Code eingeben.
 2. Bei der Klasse auf **«Neue Sitzung eröffnen»** klicken. Die Sitzung steht in der Phase «Bauen».
-3. Einstellungen: Chat-Dauer **2:00** und «Fragende mit Bot: **die Hälfte**». Unter den Einstellungen sehen Sie, wie viele Gespräche pro Bot und Runde zu erwarten sind. Wollen Sie mehr Rückmeldung pro Bot, nehmen Sie 1:30.
+3. Einstellungen: Chat-Dauer **2:00** und «Gespräche mit Bot: **die Hälfte**». Unter den Einstellungen sehen Sie, wie viele Gespräche pro Bot und Runde zu erwarten sind. Wollen Sie mehr Rückmeldung pro Bot, nehmen Sie 1:30.
 4. Klassencode und Adresse `maenschlich.schaffner.xyz` an die Tafel schreiben.
 
 ## Ablauf

@@ -1,6 +1,6 @@
 # Mänschlich – Mensch oder Maschine?
 
-Ein Turing-Test für die Klasse, mit eigenen Bots (KWI, 5. Klasse, Reihe «Künstliche Intelligenz», Lektion 10). Zu zweit schreiben die SuS einen System-Prompt aus den vier Teilen von L9 (**Persona, Nutzer\*innen, Ton, Umfang und Grenzen**) für einen Bot, der als 17-jährige Person aus Zürich durchgehen soll. Dann spielt die Klasse: Fragende chatten zwei Minuten und tippen «Mensch» oder «Bot». Am anderen Ende sitzt per Zufall jemand aus der Klasse oder ein Bot der Klasse. Die Teams sehen, wie oft ihr Bot überzeugt hat und woran er erkannt wurde, verbessern den Prompt und schicken ihn in die nächste Runde.
+Ein Turing-Test für die Klasse, mit eigenen Bots (KWI, 5. Klasse, Reihe «Künstliche Intelligenz», Lektion 10). Zu zweit schreiben die SuS einen System-Prompt aus den vier Teilen von L9 (**Persona, Nutzer\*innen, Ton, Umfang und Grenzen**) für einen Bot, der als 17-jährige Person aus Zürich durchgehen soll. Dann spielt die Klasse: Alle chatten zwei Minuten und tippen danach «Mensch» oder «Bot». Am anderen Ende sitzt per Zufall jemand aus der Klasse (der dasselbe rät) oder ein Bot der Klasse. Die Teams sehen, wie oft ihr Bot überzeugt hat und woran er erkannt wurde, verbessern den Prompt und schicken ihn in die nächste Runde.
 
 - Live: https://maenschlich.schaffner.xyz · Lehrperson: https://maenschlich.schaffner.xyz/lehrer
 - Inbetriebnahme: [docs/CHECKLISTE.md](docs/CHECKLISTE.md)
@@ -20,10 +20,11 @@ Team-Seite, Lehrperson, Beamer ──HTTP──► server/index.js ──► SQL
 
 ### Warum es (anders als «Human or Not») zuverlässig Menschen gibt
 
-Die Runden laufen **im Takt**: Alle Gespräche beginnen und enden gleichzeitig (Chat, Urteil, Auflösung, nächster Takt). Zu Beginn jedes Takts teilt [server/matching.js](server/matching.js) alle Verbundenen ein. Bei N SuS und Bot-Anteil b gibt es H = (1 − b)·N / (2 − b) Paare Mensch–Mensch. Bei b = ½ ist ein Drittel Zeug\*in, zwei Drittel fragen, und davon chattet die Hälfte mit einem Menschen. Das gilt auch bei ungeraden Zahlen (25 SuS: 8 Paare, 9 Bot-Gespräche, 47 % Menschen).
+Die Runden laufen **im Takt**: Alle Gespräche beginnen und enden gleichzeitig (Chat, Urteil, Auflösung, nächster Takt). Zu Beginn jedes Takts teilt [server/matching.js](server/matching.js) alle Verbundenen ein. **Alle chatten und alle raten:** Ein Gespräch ist entweder ein Mensch-Paar (beide raten über einander) oder ein Mensch mit einem Bot. Bei N SuS und Bot-Anteil b gibt es H = (1 − b)·N / 2 Mensch-Paare. Bei b = ½ chattet die Hälfte der Klasse in Paaren, die andere Hälfte mit Bots, und jede Person hat etwa halb-halb Menschen und Bots als Gegenüber. Das gilt auch bei ungeraden Zahlen (25 SuS: 6 Paare, 13 Bot-Gespräche, 48 % Menschen). Bei 24 SuS gibt es 12 Bot-Gespräche pro Takt.
 
-- Zeug\*in wird, wer es bisher am seltensten war. So erleben alle beide Rollen.
-- Wer bisher wenig Menschen hatte, bekommt bevorzugt einen Menschen.
+- Wer bisher wenig Menschen hatte, kommt bevorzugt in ein Mensch-Paar. Nach zwei Takten hatte jede Person einmal einen Menschen und einmal einen Bot.
+- Schreibt in einem Bot-Gespräch niemand, beginnt der Bot nach 5–10 s selbst.
+- Nach dem Urteil sieht jede Person, wer das Gegenüber war, und bei Mensch-Paaren, wofür sie selbst gehalten wurde.
 - **Nie der eigene Bot:** Die SuS wählen in der Runde ihr Team. Wer keinen fremden Bot bekommen kann, kommt in ein Mensch-Paar.
 - Bots mit wenigen Gesprächen in der aktuellen Version kommen zuerst dran. Gesperrte Bots spielen nicht mit.
 - Die Prompt-Version wird zu Rundenbeginn eingefroren, damit die Quote pro Version sauber ist.

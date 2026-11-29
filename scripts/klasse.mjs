@@ -8,7 +8,7 @@
 // 11 Teams mit unterschiedlich guten Prompts, verbindet 22 simulierte SuS (2 pro Team) und
 // bleibt verbunden. Sie steuern die Phasen wie in der Lektion:
 //   - Runde: Die simulierten SuS chatten wie Menschen (Mundart, kurze Antworten, Tippzeit),
-//     als Fragende und als Zeug*innen, und geben ein Urteil mit Begründung ab.
+//     grüssen, fragen, antworten und geben ein Urteil mit Begründung ab.
 //   - Überarbeiten: Jedes Team speichert nach 20–90 s eine verbesserte Version.
 // Die simulierten Menschen antworten mit vorbereiteten Sätzen (kein Sprachmodell): Wer mit
 // ihnen chattet, merkt also bald, dass etwas komisch ist. Die Bots dagegen sind echt.
@@ -89,7 +89,7 @@ function antwortAuf(text) {
 
 // ---------- Simulierte SuS ----------
 
-let taktZaehler = { frager: 0, zeuge: 0, mensch: 0, bot: 0, aussetzen: 0, urteile: 0 };
+let taktZaehler = { gespraeche: 0, mensch: 0, bot: 0, aussetzen: 0, urteile: 0 };
 
 class Sim {
   constructor(nr, team) {
@@ -97,7 +97,6 @@ class Sim {
     this.team = team;
     this.pid = randomUUID();
     this.ws = null;
-    this.rolle = null;
     this.aktiv = false;
     this.letzteNachricht = 0;
     this.gesehen = [];
@@ -129,6 +128,7 @@ class Sim {
     }
     if (!this.aktiv) return false;
     this.send({ t: "nachricht", text });
+    this.letzteAktivitaet = Date.now();
     return true;
   }
 
@@ -136,16 +136,22 @@ class Sim {
     if (msg.t === "phase") onPhase(msg);
     if (msg.t === "gespraech" && !msg.fortsetzung) {
       this.offen = null;
-      this.rolle = msg.rolle;
       this.aktiv = true;
-      taktZaehler[msg.rolle] += 1;
-      if (msg.rolle === "frager") this.fragen(msg.msLeft);
+      this.gegruesst = false;
+      this.letzteAktivitaet = Date.now();
+      taktZaehler.gespraeche += 1;
+      this.chatten(msg.msLeft);
     } else if (msg.t === "nachricht" && msg.von === "gegenueber" && this.aktiv) {
-      this.letzteNachricht = Date.now();
-      if (this.rolle === "zeuge") this.antworten(msg.text);
+      this.letzteAktivitaet = Date.now();
+      const gruss = /\b(hoi|hey|hallo|hi|sali)\b/i.test(msg.text);
+      // Fragen beantworten, einen Gruss erwidern, auf anderes nur manchmal reagieren
+      // (sonst schreiben sich zwei simulierte Menschen endlos «haha» hin und her).
+      if (msg.text.includes("?") || (gruss && !this.gegruesst) || Math.random() < 0.2) this.antworten(msg.text);
+    } else if (msg.t === "tippt") {
+      this.letzteAktivitaet = Date.now();
     } else if (msg.t === "urteil") {
       this.aktiv = false;
-      await sleep(zwischen(4000, Math.max(5000, msg.msLeft * 0.6)));
+      await sleep(zwischen(3000, Math.max(4000, msg.msLeft * 0.6)));
       const urteil = Math.random() < 0.5 ? "mensch" : "bot";
       this.send({ t: "urteil", urteil, sicher: Math.random() < 0.4, begruendung: pick(urteil === "bot" ? GRUND_BOT : GRUND_MENSCH) });
       taktZaehler.urteile += 1;
@@ -153,12 +159,12 @@ class Sim {
       taktZaehler[msg.war] += 1;
     } else if (msg.t === "warten" && msg.grund === "aussetzen") {
       taktZaehler.aussetzen += 1;
-    } else if (["ergebnis", "abgebrochen", "warte-urteil", "warten"].includes(msg.t)) {
+    } else if (["abgebrochen", "warten"].includes(msg.t)) {
       this.aktiv = false;
     }
   }
 
-  /** Zeug*in: eine Antwort nach der anderen; kommen mehrere Fragen, gilt die neueste. */
+  /** Eine Antwort nach der anderen; kommen mehrere Nachrichten, gilt die neueste. */
   async antworten(text) {
     this.offen = text;
     if (this.antwortet) return;
@@ -167,26 +173,33 @@ class Sim {
       while (this.offen && this.aktiv) {
         const frage = this.offen;
         this.offen = null;
-        if (Math.random() < 0.08) continue; // manchmal antwortet man einfach nicht
+        if (/\b(hoi|hey|hallo|hi|sali)\b/i.test(frage)) this.gegruesst = true;
         if (!(await this.tippen(antwortAuf(frage)))) break;
-        if (!this.offen && Math.random() < 0.15) await this.tippen(pick(["und du?", "wieso fragsch?", "haha"]));
       }
     } finally {
       this.antwortet = false;
     }
   }
 
-  async fragen(msLeft) {
+  /** Alle fragen und antworten: grüssen (manchmal zuerst), bei Stille eine Frage stellen. */
+  async chatten(msLeft) {
     const ende = Date.now() + msLeft - 8000;
-    const fragen = [...FRAGEN].sort(() => Math.random() - 0.5).slice(0, 5);
-    fragen.unshift(pick(["hoi", "hey", "sali"]));
-    for (const f of fragen) {
-      if (!this.aktiv || Date.now() > ende) return;
-      const gesendet = Date.now();
-      if (!(await this.tippen(f))) return;
-      // auf eine Antwort warten (höchstens 20 s), dann weiterfragen
-      while (this.aktiv && Date.now() - gesendet < 20_000 && this.letzteNachricht < gesendet) await sleep(500);
-      await sleep(zwischen(500, 2500));
+    const fragen = [...FRAGEN].sort(() => Math.random() - 0.5);
+    if (Math.random() < 0.5) {
+      await sleep(zwischen(1500, 5000));
+      if (this.aktiv && !this.gegruesst && Date.now() - this.letzteAktivitaet > 1200) {
+        this.gegruesst = true;
+        await this.tippen(pick(["hoi", "hey", "sali", "hoi 🙂"]));
+      }
+    }
+    while (this.aktiv && Date.now() < ende) {
+      await sleep(1000);
+      const still = Date.now() - this.letzteAktivitaet;
+      if (!this.antwortet && still > zwischen(7000, 12_000) && fragen.length) {
+        this.letzteAktivitaet = Date.now();
+        await this.tippen(fragen.shift());
+        this.letzteAktivitaet = Date.now();
+      }
     }
   }
 }
@@ -221,8 +234,8 @@ function onPhase(msg) {
 
 setInterval(() => {
   const z = taktZaehler;
-  if (z.frager + z.zeuge + z.aussetzen === 0) return;
-  console.log(`${zeit()}    Sim-SuS bisher: ${z.frager}× fragend, ${z.zeuge}× Zeug*in, ${z.aussetzen}× ausgesetzt · Auflösungen: ${z.mensch} Mensch, ${z.bot} Bot · ${z.urteile} Urteile`);
+  if (z.gespraeche + z.aussetzen === 0) return;
+  console.log(`${zeit()}    Sim-SuS bisher: ${z.gespraeche} Gespräche, ${z.aussetzen}× ausgesetzt · Gegenüber war ${z.mensch}× Mensch, ${z.bot}× Bot · ${z.urteile} Urteile`);
 }, 60_000).unref();
 
 // ---------- Start ----------

@@ -102,6 +102,14 @@ function cost(s) {
 
 const PHASES = ["bauen", "runde", "ueberarbeiten", "auswertung"];
 
+/** Urteile eines Gesprächs: A (bei Bot-Gesprächen die einzige Person) und bei Mensch-Paaren B. */
+function urteileVon(c) {
+  return [
+    c.urteil ? { wer: "A", urteil: c.urteil, sicher: Boolean(c.sicher), begruendung: c.begruendung } : null,
+    c.urteil_b ? { wer: "B", urteil: c.urteil_b, sicher: Boolean(c.sicher_b), begruendung: c.begruendung_b } : null,
+  ].filter(Boolean);
+}
+
 // ---------- Sicherheits-Header ----------
 
 app.addHook("onSend", async (_request, reply, payload) => {
@@ -395,8 +403,7 @@ app.get("/api/lehrer/sitzung/:id", async (request, reply) => {
   });
   const convs = store.convsOfSession(s.id).slice(0, 300).map((c) => ({
     id: c.id, runde: c.runde, takt: c.takt, art: c.art, team: c.team_name, version: c.version_nr,
-    status: c.status, urteil: c.urteil, sicher: Boolean(c.sicher), begruendung: c.begruendung,
-    anzahl: c.anzahl, beamer: Boolean(c.beamer),
+    status: c.status, anzahl: c.anzahl, beamer: Boolean(c.beamer), urteile: urteileVon(c),
   }));
   return {
     sitzung: {
@@ -456,7 +463,7 @@ app.get("/api/lehrer/gespraech/:id", async (request, reply) => {
   const c = store.conv(String(request.params.id));
   if (!c) return reply.code(404).send({ error: "gespraech" });
   return {
-    art: c.art, status: c.status, urteil: c.urteil, sicher: Boolean(c.sicher), begruendung: c.begruendung,
+    art: c.art, status: c.status, urteile: urteileVon(c),
     team: c.team_id ? store.team(c.team_id)?.name : null,
     nachrichten: store.msgs(c.id).map((m) => ({ von: m.von, text: m.text })),
   };

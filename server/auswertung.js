@@ -36,12 +36,25 @@ export function topWords(texts, limit = 15) {
     .map(([wort, anzahl]) => ({ wort, anzahl }));
 }
 
-const done = (c) => c.status === "fertig" && c.urteil;
+// Ein Gespräch zählt, wenn es fertig ist und mindestens ein Urteil hat. Bei Bot-Gesprächen
+// urteilt nur Person A (urteil), bei Mensch-Paaren beide (urteil, urteil_b).
+const done = (c) => c.status === "fertig" && (c.urteil || c.urteil_b);
+const doneBot = (c) => c.status === "fertig" && c.urteil;
+
+/** Alle Urteile über Menschen (bei Mensch-Paaren bis zu zwei pro Gespräch). */
+function humanVerdicts(convs) {
+  const out = [];
+  for (const c of convs.filter((x) => x.art === "mensch" && done(x))) {
+    if (c.urteil) out.push({ urteil: c.urteil, begruendung: c.begruendung });
+    if (c.urteil_b) out.push({ urteil: c.urteil_b, begruendung: c.begruendung_b });
+  }
+  return out;
+}
 
 /** Statistik eines Teams: pro Version x von y für Mensch gehalten, Begründungen, Verläufe. */
 export function teamStats(teamId, { withTranscripts = true } = {}) {
   const versions = store.versionsOfTeam(teamId);
-  const convs = store.convsOfTeam(teamId).filter(done);
+  const convs = store.convsOfTeam(teamId).filter(doneBot);
   const perVersion = versions.map((v) => {
     const own = convs.filter((c) => c.version_id === v.id);
     return {
@@ -93,8 +106,8 @@ export function sessionReport(sessionId) {
     .filter((r) => r.gespraeche > 0)
     .sort((a, b) => b.quote - a.quote || b.gespraeche - a.gespraeche);
 
-  const humans = convs.filter((c) => c.art === "mensch");
-  const bots = convs.filter((c) => c.art === "bot");
+  const humans = humanVerdicts(convs);
+  const bots = convs.filter((c) => c.art === "bot" && doneBot(c));
   const selected = store
     .convsOfSession(sessionId)
     .filter((c) => c.beamer && done(c))
@@ -102,19 +115,20 @@ export function sessionReport(sessionId) {
       art: c.art,
       team: c.art === "bot" ? c.team_name : null,
       version: c.version_nr,
-      urteil: c.urteil,
-      sicher: Boolean(c.sicher),
-      begruendung: c.begruendung,
+      urteile: [
+        c.urteil ? { wer: "A", urteil: c.urteil, sicher: Boolean(c.sicher), begruendung: c.begruendung } : null,
+        c.urteil_b ? { wer: "B", urteil: c.urteil_b, sicher: Boolean(c.sicher_b), begruendung: c.begruendung_b } : null,
+      ].filter(Boolean),
       nachrichten: store.msgs(c.id).map((m) => ({ von: m.von, text: m.text })),
     }));
 
   return {
     ranking,
-    menschen: { gespraeche: humans.length, fuerBotGehalten: humans.filter((c) => c.urteil === "bot").length },
+    menschen: { gespraeche: humans.length, fuerBotGehalten: humans.filter((v) => v.urteil === "bot").length },
     bots: { gespraeche: bots.length, fuerMenschGehalten: bots.filter((c) => c.urteil === "mensch").length },
     woerter: {
       botErkannt: topWords(bots.filter((c) => c.urteil === "bot").map((c) => c.begruendung)),
-      menschFuerBot: topWords(humans.filter((c) => c.urteil === "bot").map((c) => c.begruendung)),
+      menschFuerBot: topWords(humans.filter((v) => v.urteil === "bot").map((v) => v.begruendung)),
       botFuerMensch: topWords(bots.filter((c) => c.urteil === "mensch").map((c) => c.begruendung)),
     },
     gespraeche: selected,

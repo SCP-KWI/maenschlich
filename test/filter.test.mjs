@@ -55,9 +55,14 @@ test("Tippzeit wächst mit der Länge, die API-Zeit zählt mit", () => {
 
 test("Verlauf für das Modell: Rollen zusammengefasst, beginnt mit user", () => {
   const m = toMessages([
-    { von: "g", text: "hallo?" }, { von: "f", text: "hey" }, { von: "f", text: "wer bist du" }, { von: "g", text: "lea" },
+    { von: "f", text: "hey" }, { von: "f", text: "wer bist du" }, { von: "g", text: "lea" },
   ]);
   assert.deepEqual(m, [{ role: "user", content: "hey\nwer bist du" }, { role: "assistant", content: "lea" }]);
+  // Hat der Bot angefangen, steht der Eröffnungs-Hinweis davor (statt die Nachricht zu verlieren).
+  const o = toMessages([{ von: "g", text: "hoi" }, { von: "f", text: "hey" }]);
+  assert.equal(o[0].role, "user");
+  assert.deepEqual(o.slice(1), [{ role: "assistant", content: "hoi" }, { role: "user", content: "hey" }]);
+  assert.equal(toMessages([]).length, 1);
   assert.equal(tidy("**Antwort:** Grüss dich"), "Grüss dich");
   assert.equal(tidy("Strasse ß"), "Strasse ss");
 });

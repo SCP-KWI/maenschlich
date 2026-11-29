@@ -25,6 +25,16 @@ function setzen(node, daten, bauen) {
 }
 const prozent = (x, y) => (y ? Math.round((x / y) * 100) : 0);
 
+/** «A: Bot (sicher) ✓ «zu perfekt»» – bei Mensch-Paaren zwei Urteile. */
+function urteilText(g, mitGrund = true) {
+  if (!g.urteile?.length) return "–";
+  return g.urteile.map((u) => {
+    const wer = g.art === "mensch" ? `${u.wer}: ` : "";
+    const ok = u.urteil === g.art ? " ✓" : " ✗";
+    return `${wer}${u.urteil === "bot" ? "Bot" : "Mensch"} (${u.sicher ? "sicher" : "eher"})${ok}${mitGrund ? ` «${u.begruendung}»` : ""}`;
+  }).join(" · ");
+}
+
 // ---------- Anmelden ----------
 
 $("#form-login").addEventListener("submit", async (e) => {
@@ -193,19 +203,18 @@ function render() {
   const liste = gespraeche.filter((g) => !nurLaufend || g.status === "laeuft" || g.status === "urteil");
   const STATUS = { laeuft: "läuft", urteil: "Urteil", fertig: "fertig", abgebrochen: "abgebrochen" };
   setzen($("#gespraeche"), liste.slice(0, 120), () => [
-    el("thead", {}, el("tr", {}, ...["R/T", "Gegenüber", "Status", "Nachr.", "Urteil", "Begründung", "", "Beamer"].map((h) => el("th", {}, h)))),
+    el("thead", {}, el("tr", {}, ...["R/T", "Gespräch", "Status", "Nachr.", "Urteil", "", "Beamer"].map((h) => el("th", {}, h)))),
     el("tbody", {}, ...(liste.length ? liste.slice(0, 120).map((g) =>
       el("tr", {},
         el("td", {}, `${g.runde}/${g.takt}`),
-        el("td", {}, g.art === "bot" ? el("span", { class: "badge bot" }, `Bot ${g.team} v${g.version}`) : el("span", { class: "badge" }, "Mensch")),
+        el("td", {}, g.art === "bot" ? el("span", { class: "badge bot" }, `Mensch – Bot ${g.team} v${g.version}`) : el("span", { class: "badge" }, "Mensch – Mensch")),
         el("td", {}, STATUS[g.status]),
         el("td", { class: "zahl" }, g.anzahl),
-        el("td", {}, g.urteil ? `${g.urteil === "bot" ? "Bot" : "Mensch"} (${g.sicher ? "sicher" : "eher"})${g.urteil === g.art ? " ✓" : " ✗"}` : "–"),
-        el("td", {}, g.begruendung ?? ""),
+        el("td", {}, urteilText(g)),
         el("td", {}, el("button", { type: "button", class: "link", onclick: () => gespraechZeigen(g.id) }, "lesen")),
         el("td", {}, g.status === "fertig" ? el("input", { type: "checkbox", checked: g.beamer, "aria-label": "für den Beamer auswählen",
           onchange: (e) => beamerWahl(g.id, e.target.checked) }) : "")))
-      : [el("tr", {}, el("td", { colspan: "8", class: "klein" }, "Noch keine Gespräche."))])),
+      : [el("tr", {}, el("td", { colspan: "7", class: "klein" }, "Noch keine Gespräche."))])),
   ]);
 }
 
@@ -215,7 +224,7 @@ function schaetzung(verbunden, bots, s, zeiten) {
   const n = verbunden || 24;
   if (!bots) return `Noch kein Bot bereit: Dann chatten nur Menschen miteinander.`;
   const b = s.botAnteil;
-  const h = Math.min(Math.floor(n / 2), Math.round(((1 - b) * n) / (2 - b)));
+  const h = Math.min(Math.floor(n / 2), Math.round(((1 - b) * n) / 2));
   const botChats = n - 2 * h;
   const taktSek = s.chatSekunden + zeiten.urteil + zeiten.aufloesung + 3;
   const takte = Math.max(1, Math.floor(480 / taktSek));
@@ -287,12 +296,10 @@ async function gespraechZeigen(id) {
   const g = res.data;
   const bot = g.art === "bot";
   $("#dlg-titel").textContent = bot ? `Bot von Team ${g.team}` : "Mensch – Mensch";
-  $("#dlg-info").textContent = g.urteil
-    ? `Urteil: ${g.urteil === "bot" ? "Bot" : "Mensch"} (${g.sicher ? "sicher" : "eher"}) – «${g.begruendung}»`
-    : `Status: ${g.status}`;
+  $("#dlg-info").textContent = g.urteile.length ? `Urteil ${urteilText(g)}` : `Status: ${g.status}`;
   const v = $("#dlg-verlauf");
   v.replaceChildren(...(g.nachrichten.length ? g.nachrichten.map((m) =>
-    el("div", { class: m.von === "f" ? "blase" : "blase ich" }, `${m.von === "f" ? "Fragende*r" : bot ? "Bot" : "Zeug*in"}: ${m.text}`))
+    el("div", { class: m.von === "f" ? "blase" : "blase ich" }, `${m.von === "f" ? "A" : bot ? "Bot" : "B"}: ${m.text}`))
     : [el("p", { class: "klein" }, "Noch keine Nachrichten.")]));
   v.scrollTop = v.scrollHeight;
   if (!$("#dlg-gespraech").open) $("#dlg-gespraech").showModal();
@@ -399,12 +406,12 @@ function renderBeamer() {
       el("h1", {}, "Mensch oder Bot?"),
       ...(d.gespraeche.length ? d.gespraeche.map((g, i) => {
         const aufl = el("p", { class: "gross", hidden: true },
-          g.art === "bot" ? `🤖 Bot von Team ${g.team} (v${g.version})` : "🙂 Ein Mensch aus der Klasse");
+          g.art === "bot" ? `Rechts: 🤖 Bot von Team ${g.team} (v${g.version})` : "🙂 🙂 Zwei Menschen aus der Klasse");
         return el("div", { class: "karte abstand-oben" },
           el("h2", {}, `Gespräch ${i + 1}`),
           el("div", { class: "verlauf kurz" }, ...g.nachrichten.map((m) =>
             el("div", { class: m.von === "f" ? "blase" : "blase ich" }, m.text))),
-          el("p", {}, `Urteil: ${g.urteil === "bot" ? "Bot" : "Mensch"} (${g.sicher ? "sicher" : "eher"}) – «${g.begruendung}»`),
+          ...g.urteile.map((u) => el("p", {}, `${u.wer === "A" ? "Links" : "Rechts"} tippte: ${u.urteil === "bot" ? "Bot" : "Mensch"} (${u.sicher ? "sicher" : "eher"}) – «${u.begruendung}»`)),
           el("button", { type: "button", onclick: (e) => { aufl.hidden = false; e.target.hidden = true; } }, "Wer war es?"),
           aufl);
       }) : [el("p", {}, "Wählen Sie in der Gesprächsliste mit «Beamer» ein, zwei Gespräche aus.")]),

@@ -2,8 +2,8 @@
 // ungerade Zahlen, Verbindungsabbrüche mitten im Gespräch, Spätankömmlinge.
 // Startet einen eigenen Server (Testmodus ohne API, Zeiten verkürzt) und prüft danach:
 //   - nie mit dem eigenen Bot verbunden
-//   - Fragende bekommen etwa halb-halb Menschen und Bots
-//   - alle erleben beide Rollen
+//   - Ratende bekommen etwa halb-halb Menschen und Bots als Gegenüber
+//   - alle raten in jedem Gespräch, in Mensch-Paaren beide
 //   - Abbrüche werden sauber behandelt, Wiederverbinden setzt das Gespräch fort
 //
 //   node test/simulation.mjs            (Testmodus, kostet nichts)
@@ -83,9 +83,9 @@ class Schueler {
     this.pid = randomUUID();
     this.team = team;
     this.log = [];
-    this.rollen = { frager: 0, zeuge: 0 };
+    this.gegenueber = { mensch: 0, bot: 0 };
+    this.gehalten = 0;
     this.ws = null;
-    this.rolle = null;
     this.chatAktiv = false;
     this.plan = null; // { trennenNachMs, wiederNachMs }
     this.wiederAufgenommen = 0;
@@ -117,11 +117,9 @@ class Schueler {
     this.log.push(msg);
     if (msg.t === "gespraech") {
       if (msg.fortsetzung) this.wiederAufgenommen += 1;
-      else this.rollen[msg.rolle] += 1;
-      this.rolle = msg.rolle;
       this.chatAktiv = true;
-      this.chatten(msg.msLeft);
-      if (this.plan && msg.rolle === "frager" && !this.plan.done) {
+      if (!msg.fortsetzung) this.chatten(msg.msLeft);
+      if (this.plan && !msg.fortsetzung && !this.plan.done) {
         this.plan.done = true;
         setTimeout(async () => {
           this.trennen();
@@ -131,7 +129,7 @@ class Schueler {
           }
         }, this.plan.trennenNachMs);
       }
-    } else if (msg.t === "nachricht" && msg.von === "gegenueber" && this.rolle === "zeuge" && this.chatAktiv) {
+    } else if (msg.t === "nachricht" && msg.von === "gegenueber" && msg.text.startsWith("frage") && this.chatAktiv) {
       await sleep(30 + Math.random() * 120);
       this.send({ t: "tippt" });
       this.send({ t: "nachricht", text: `antwort von ${this.nr}` });
@@ -144,12 +142,17 @@ class Schueler {
         sicher: Math.random() < 0.5,
         begruendung: GRUENDE[Math.floor(Math.random() * GRUENDE.length)],
       });
-    } else if (["aufloesung", "ergebnis", "abgebrochen", "warten"].includes(msg.t)) {
+    } else if (msg.t === "aufloesung") {
+      this.chatAktiv = false;
+      this.gegenueber[msg.war] += 1;
+      if (msg.gehaltenFuer) this.gehalten += 1;
+    } else if (msg.t === "gehalten") {
+      if (msg.gehaltenFuer) this.gehalten += 1;
+    } else if (["abgebrochen", "warten"].includes(msg.t)) {
       this.chatAktiv = false;
     }
   }
   async chatten(msLeft) {
-    if (this.rolle !== "frager") return;
     const n = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n && this.chatAktiv; i++) {
       await sleep((msLeft / (n + 1)) * (0.6 + Math.random() * 0.4));
@@ -253,10 +256,22 @@ const anteil = mensch / (mensch + bot);
 if (anteil < 0.4 || anteil > 0.6) fehler.push(`Menschenanteil ${anteil.toFixed(2)} ausserhalb 0.4–0.6`);
 
 const dabei = schueler.filter((s) => s !== schueler[8]);
-const ohneZeuge = dabei.filter((s) => s.rollen.zeuge === 0).map((s) => s.nr);
-const ohneFrager = dabei.filter((s) => s.rollen.frager === 0).map((s) => s.nr);
-if (ohneZeuge.length) fehler.push(`nie Zeug*in: ${ohneZeuge.join(", ")}`);
-if (ohneFrager.length) fehler.push(`nie fragend: ${ohneFrager.join(", ")}`);
+const nieMensch = dabei.filter((s) => s.gegenueber.mensch === 0).map((s) => s.nr);
+const nieBot = dabei.filter((s) => s.gegenueber.bot === 0).map((s) => s.nr);
+if (nieMensch.length) fehler.push(`nie mit einem Menschen: ${nieMensch.join(", ")}`);
+if (nieBot.length) fehler.push(`nie mit einem Bot: ${nieBot.join(", ")}`);
+// In Mensch-Paaren raten beide: Fast alle fertigen Paare haben zwei Urteile.
+const paare = ende.gespraeche.filter((g) => g.art === "mensch" && g.status === "fertig");
+const zweiUrteile = paare.filter((g) => g.urteile.length === 2).length;
+if (paare.length === 0 || zweiUrteile / paare.length < 0.8) fehler.push(`nur ${zweiUrteile}/${paare.length} Mensch-Paare mit zwei Urteilen`);
+const gehalten = schueler.reduce((n, s) => n + s.gehalten, 0);
+if (gehalten === 0) fehler.push("niemand hat erfahren, wofür er gehalten wurde");
+// Bots beginnen das Gespräch, wenn niemand schreibt
+let botBeginnt = 0;
+for (const g of ende.gespraeche.filter((x) => x.art === "bot").slice(0, 40)) {
+  const d = (await api(`/api/lehrer/gespraech/${g.id}`, { headers: LEHRER })).data;
+  if (d.nachrichten[0]?.von === "g") botBeginnt += 1;
+}
 
 if (schueler[3].wiederAufgenommen < 1) fehler.push("Schüler 3: Gespräch nach dem Wiederverbinden nicht fortgesetzt");
 const s8 = ende.gespraeche.filter((g) => g.status === "abgebrochen");
@@ -265,7 +280,7 @@ const partnerInfo = schueler.some((s) => s !== schueler[8] && s.log.some((m) => 
 const offen = ende.gespraeche.filter((g) => g.status === "laeuft" || g.status === "urteil");
 if (offen.length) fehler.push(`${offen.length} Gespräche nach Rundenende noch offen`);
 const fertig = ende.gespraeche.filter((g) => g.status === "fertig");
-if (fertig.some((g) => !g.begruendung)) fehler.push("fertiges Gespräch ohne Begründung");
+if (fertig.some((g) => !g.urteile.length || g.urteile.some((u) => !u.begruendung))) fehler.push("fertiges Gespräch ohne Urteil oder Begründung");
 
 const teamStat = (await api("/api/team", { headers: { "x-teamcode": teams[0].code } })).data.statistik;
 if (!teamStat || teamStat.versionen.length !== 2) fehler.push("Team-Statistik fehlt oder hat nicht 2 Versionen");
@@ -279,10 +294,12 @@ const ergebnis = {
   zeitFaktor: FAKTOR,
   sus: { runde1: 25, runde2: aktiv2.length },
   gespraeche: { total: ende.gespraeche.length, fertig: fertig.length, abgebrochen: s8.length },
-  fragende: { mitMensch: mensch, mitBot: bot, anteilMensch: Number(anteil.toFixed(3)) },
+  urteile: { ueberMensch: mensch, ueberBot: bot, anteilMensch: Number(anteil.toFixed(3)) },
   eigenerBot,
   gesperrterBot: aufGesperrt,
-  rollen: Object.fromEntries(dabei.map((s) => [s.nr, s.rollen])),
+  gegenueberProPerson: Object.fromEntries(dabei.map((s) => [s.nr, s.gegenueber])),
+  menschPaareMitZweiUrteilen: `${zweiUrteile}/${paare.length}`,
+  botBeginntGespraech: botBeginnt,
   wiederverbunden: schueler[3].wiederAufgenommen,
   partnerUeberAbbruchInformiert: partnerInfo,
   botsProRunde: proBot,
@@ -296,9 +313,10 @@ writeFileSync(path.join(here, `ergebnisse-simulation-${Date.now()}.json`), JSON.
 console.log(`Simulation (${ergebnis.modus}, Zeitfaktor ${FAKTOR})`);
 console.log(`  SuS: Runde 1 ${ergebnis.sus.runde1}, Runde 2 ${ergebnis.sus.runde2}`);
 console.log(`  Gespräche: ${ergebnis.gespraeche.total} (fertig ${fertig.length}, abgebrochen ${s8.length})`);
-console.log(`  Fragende: ${mensch} mit Mensch, ${bot} mit Bot → ${(anteil * 100).toFixed(1)} % Menschen`);
+console.log(`  Urteile: ${mensch}× über einen Menschen, ${bot}× über einen Bot → ${(anteil * 100).toFixed(1)} % Menschen`);
 console.log(`  Eigener Bot: ${eigenerBot}×, gesperrter Bot in Runde 2: ${aufGesperrt}×`);
-console.log(`  Rollen pro Person (fragend/Zeug*in): ${dabei.map((s) => `${s.rollen.frager}/${s.rollen.zeuge}`).join(" ")}`);
+console.log(`  Gegenüber pro Person (Mensch/Bot): ${dabei.map((s) => `${s.gegenueber.mensch}/${s.gegenueber.bot}`).join(" ")}`);
+console.log(`  Mensch-Paare mit zwei Urteilen: ${zweiUrteile}/${paare.length} · «gehalten für» erfahren: ${gehalten}× · Bot beginnt: ${botBeginnt}×`);
 console.log(`  Wiederverbunden und fortgesetzt: ${schueler[3].wiederAufgenommen}×, Partner über Abbruch informiert: ${partnerInfo}`);
 console.log(`  Bots: ${proBot.join(", ")}`);
 console.log(`  Kosten: ${ende.sitzung.kosten.toFixed(4)} USD`);

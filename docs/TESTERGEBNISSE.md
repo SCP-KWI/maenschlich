@@ -122,6 +122,17 @@ Im Browser geprüft:
 - Der Emoji-Knopf fügt an der Cursor-Stelle ein, die Auswahl bleibt für mehrere Emojis offen.
 - Die Startwarnung auf der Team-Seite zählt herunter und wechselt rechtzeitig zur Startseite. Dort ist das Team schon gewählt, und die Person ist vor dem ersten Gespräch in der Runde.
 
+## 3d. Alle raten (Version 1.3)
+
+Rückmeldung aus dem Probelauf: Nur wer das Gespräch beginnt, durfte raten. Neu sind alle Rollen gleich: Jede Person chattet in jedem Takt und rät. In Mensch-Paaren raten beide, und nach dem Urteil erfährt jede Person, wofür sie gehalten wurde. Die Hälfte der Klasse chattet mit Bots, so gibt es bei 24 SuS 12 statt 8 Bot-Gespräche pro Takt. Bots beginnen das Gespräch, wenn 5–10 s niemand schreibt.
+
+- **Unit-Tests (26/26):** Für 16 bis 28 SuS sind in jedem der 300 Takte alle eingeteilt. Nie der eigene Bot, Menschenanteil 44–56 %, jede Person 35–65 %. Bei 24 SuS hatte nach 2 Takten jede Person genau einmal einen Menschen und einmal einen Bot.
+- **Klassen-Simulation:** 48 von 48 Mensch-Paaren hatten zwei Urteile. Jede Person hatte 4× einen Menschen und 4× einen Bot, 51.3 % Menschen. Jeder Bot bekam 8 Gespräche, vorher 5–6. 96× hat jemand erfahren, wofür er gehalten wurde. Nie der eigene oder der gesperrte Bot.
+- **Eröffnung durch den Bot (echte API):** passt zum Team, z. B. «jo wsh» (Jugendsprache), «heyyy 😂✨ wie gehts dir hahahah 💀💀» (Emojis), «Hallo, ich bin Anna. Schön, dass wir uns hier unterhalten können.» (das formelle Team).
+- **Browser:** Mensch-Paar mit einem zweiten Skript-Client. Beide raten, danach steht «Es war ein Mensch aus der Klasse · Ihr Urteil war richtig · 🤖 Ihr Gegenüber hat Sie für einen Bot gehalten».
+- **Zeit:** Urteil 30 s statt 40 s, Auflösung 7 s statt 12 s, also 15 s weniger zwischen den Gesprächen.
+- **Simulator:** Simulierte Menschen beantworten jetzt jede Frage. Vorher liessen sie absichtlich 8 % unbeantwortet, und im Probelauf sah das aus wie ein Bot, der nicht antwortet.
+
 ## 4. Coach (ein echter Aufruf)
 
 Eingabe: ein schwacher Prompt («freundlich und hilfsbereit»), 4 Begründungen («zu perfekte Rechtschreibung», «antwortet immer mit einer Gegenfrage» …) und ein Verlauf. Der Coach gab drei Vorschläge mit Beleg aus den Daten, je einem Teil zugeordnet (Umfang und Grenzen: Wissen und Kopfrechnen; Ton: zu korrekt, «klingt nach Kundendienst»; Nutzer\*innen: nicht nur Gegenfragen). Er lieferte keine fertigen Sätze. Dauer 7.7 s, Kosten 0.012 USD.

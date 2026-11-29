@@ -296,16 +296,11 @@ function handle(msg) {
     case "urteil":
       urteil(msg.msLeft);
       break;
-    case "warte-urteil":
-      ergebnis("🤔", "Ihr Gegenüber entscheidet gerade …", "Mensch oder Bot? Gleich erfahren Sie, wofür Sie gehalten wurden.");
-      break;
     case "aufloesung":
       aufloesung(msg);
       break;
-    case "ergebnis":
-      if (msg.gehaltenFuer === "mensch") ergebnis("🙂", "Sie wurden für einen Menschen gehalten", "Gut gemacht!", msg.naechsterIn);
-      else if (msg.gehaltenFuer === "bot") ergebnis("🤖", "Sie wurden für einen Bot gehalten", "Spannend: Woran könnte das gelegen haben?", msg.naechsterIn);
-      else ergebnis("⏱️", "Kein Urteil", "Ihr Gegenüber hat kein Urteil abgegeben.", msg.naechsterIn);
+    case "gehalten":
+      gehalten(msg.gehaltenFuer);
       break;
     case "abgebrochen":
       ergebnis("✂️", "Dieses Gespräch zählt nicht", {
@@ -328,19 +323,14 @@ function handle(msg) {
 
 function gespraech(msg) {
   teil("runde-chat");
-  const frager = msg.rolle === "frager";
   $("#rolle").replaceChildren(
-    el("strong", {}, frager ? "Sie fragen: Mensch oder Bot?" : "Sie sind Zeug*in"),
-    el("span", {}, frager
-      ? "Chatten Sie und finden Sie heraus, wer am anderen Ende sitzt. Danach geben Sie Ihr Urteil ab."
-      : "Antworten Sie als Sie selbst. Überzeugen Sie Ihr Gegenüber, dass Sie ein Mensch sind. Keine echten Namen."),
+    el("strong", {}, "Mensch oder Bot?"),
+    el("span", {}, "Chatten Sie und finden Sie heraus, wer am anderen Ende sitzt. Ist es ein Mensch, rät er oder sie dasselbe über Sie: Wirken Sie menschlich! Keine echten Namen."),
   );
-  $("#ki-zeile").textContent = frager
-    ? "Ihr Gegenüber ist ein Mensch aus der Klasse oder ein KI-Bot (Claude). Auflösung nach dem Gespräch."
-    : "Ihr Gegenüber ist ein Mensch aus der Klasse.";
+  $("#ki-zeile").textContent = "Ihr Gegenüber ist ein Mensch aus der Klasse oder ein KI-Bot (Claude). Auflösung nach dem Gespräch.";
   chat.leeren();
   for (const m of msg.verlauf ?? []) chat.add(m.von, m.text);
-  if (!msg.verlauf?.length) chat.add("system", frager ? "Schreiben Sie die erste Nachricht." : "Warten Sie auf die erste Nachricht oder schreiben Sie selbst.");
+  if (!msg.verlauf?.length) chat.add("system", "Schreiben Sie die erste Nachricht oder warten Sie auf Ihr Gegenüber.");
   $("#chat-hinweis").hidden = true;
   $("#eingabe-nachricht").value = "";
   $("#zeichen").textContent = "0 / 200";
@@ -436,13 +426,14 @@ $("#runde-urteil").addEventListener("submit", (e) => {
   wsSend({ t: "urteil", urteil: wahl.urteil, sicher: wahl.sicher, begruendung: grund.value.trim() });
 });
 
-function ergebnis(symbol, titel, text, naechsterIn = null) {
+function ergebnis(symbol, titel, text, naechsterIn = null, zusatz = null) {
   teil("runde-ergebnis");
   const hinweis = el("p", { class: "klein" }, "Das nächste Gespräch startet gleich.");
   $("#runde-ergebnis").replaceChildren(
     el("p", { class: "symbol", "aria-hidden": "true" }, symbol),
     el("p", { class: "gross" }, titel),
     text ? el("p", {}, text) : null,
+    zusatz,
     hinweis,
   );
   if (naechsterIn) {
@@ -460,7 +451,24 @@ function ergebnis(symbol, titel, text, naechsterIn = null) {
 function aufloesung(msg) {
   const bot = msg.war === "bot";
   const titel = bot ? `Es war ein Bot: Team ${msg.team}${msg.version ? ` (v${msg.version})` : ""}` : "Es war ein Mensch aus der Klasse";
-  ergebnis(bot ? "🤖" : "🙂", titel, msg.richtig ? "Ihr Urteil war richtig." : "Ihr Urteil war falsch.", msg.naechsterIn);
+  const text = msg.richtig === null ? "Sie haben kein Urteil abgegeben." : msg.richtig ? "Ihr Urteil war richtig." : "Ihr Urteil war falsch.";
+  // Bei Mensch-Paaren: wofür hat das Gegenüber mich gehalten?
+  const zusatz = bot ? null : el("p", { class: "hinweis", id: "gehalten" });
+  ergebnis(bot ? "🤖" : "🙂", titel, text, msg.naechsterIn, zusatz);
+  if (!bot) {
+    if (msg.gehaltenFuer) gehalten(msg.gehaltenFuer);
+    else zusatz.textContent = msg.gegenueberEntscheidet ? "Ihr Gegenüber entscheidet noch, wofür es Sie hält …" : "Ihr Gegenüber hat kein Urteil abgegeben.";
+  }
+}
+
+function gehalten(urteil) {
+  const box = $("#gehalten");
+  if (!box) return;
+  box.textContent = urteil === "mensch"
+    ? "🙂 Ihr Gegenüber hat Sie für einen Menschen gehalten. Gut gemacht!"
+    : urteil === "bot"
+      ? "🤖 Ihr Gegenüber hat Sie für einen Bot gehalten. Woran könnte das gelegen haben?"
+      : "Ihr Gegenüber hat kein Urteil abgegeben.";
 }
 
 // ---------- Los ----------

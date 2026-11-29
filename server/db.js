@@ -81,11 +81,19 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS nachrichten_gespraech ON nachrichten (gespraech_id);
 `);
 
-// Spalte für den Regel-Check (ab Version 1.1), bei älteren Datenbanken nachrüsten.
-try {
-  db.exec("ALTER TABLE versionen ADD COLUMN pruefung TEXT");
-} catch {
-  /* gibt es schon */
+// Spalten, die später dazukamen, bei älteren Datenbanken nachrüsten:
+// Regel-Check (1.1) und das Urteil der zweiten Person in Mensch-Paaren (1.3).
+for (const sql of [
+  "ALTER TABLE versionen ADD COLUMN pruefung TEXT",
+  "ALTER TABLE gespraeche ADD COLUMN urteil_b TEXT",
+  "ALTER TABLE gespraeche ADD COLUMN sicher_b INTEGER",
+  "ALTER TABLE gespraeche ADD COLUMN begruendung_b TEXT",
+]) {
+  try {
+    db.exec(sql);
+  } catch {
+    /* gibt es schon */
+  }
 }
 
 const q = (sql) => db.prepare(sql);
@@ -123,6 +131,7 @@ const S = {
   conv: q(`SELECT * FROM gespraeche WHERE id = ?`),
   setConvStatus: q(`UPDATE gespraeche SET status = ? WHERE id = ?`),
   setVerdict: q(`UPDATE gespraeche SET urteil = ?, sicher = ?, begruendung = ? WHERE id = ?`),
+  setVerdictB: q(`UPDATE gespraeche SET urteil_b = ?, sicher_b = ?, begruendung_b = ? WHERE id = ?`),
   setBeamer: q(`UPDATE gespraeche SET beamer = ? WHERE id = ?`),
   convsOfSession: q(`SELECT g.*, t.name AS team_name, v.nr AS version_nr,
                        (SELECT count(*) FROM nachrichten n WHERE n.gespraech_id = g.id) AS anzahl
@@ -190,7 +199,9 @@ export const store = {
   },
   conv: (id) => S.conv.get(id),
   setConvStatus: (id, status) => S.setConvStatus.run(status, id),
-  setVerdict: (id, urteil, sicher, begruendung) => S.setVerdict.run(urteil, sicher ? 1 : 0, begruendung, id),
+  /** wer: "a" (Person A bzw. die einzige Person bei Bot-Gesprächen) oder "b" (zweite Person) */
+  setVerdict: (id, wer, urteil, sicher, begruendung) =>
+    (wer === "b" ? S.setVerdictB : S.setVerdict).run(urteil, sicher ? 1 : 0, begruendung, id),
   setBeamer: (id, on) => S.setBeamer.run(on ? 1 : 0, id),
   convsOfSession: (sid) => S.convsOfSession.all(sid),
   convsOfTeam: (teamId) => S.convsOfTeam.all(teamId),

@@ -61,8 +61,8 @@ export const config = {
   // Takt: Chat-Dauer (änderbar durch die Lehrperson), Urteil, Auflösung (Sekunden)
   timing: {
     chatSeconds: int("CHAT_SEKUNDEN", 120),
-    verdictSeconds: int("URTEIL_SEKUNDEN", 40),
-    revealSeconds: int("AUFLOESUNG_SEKUNDEN", 12),
+    verdictSeconds: int("URTEIL_SEKUNDEN", 30),
+    revealSeconds: int("AUFLOESUNG_SEKUNDEN", 7),
     startSeconds: int("START_SEKUNDEN", 5), // nach einem Neustart des Servers
     leadSeconds: int("VORLAUF_SEKUNDEN", 20), // vom Rundenstart bis zum ersten Gespräch
     graceSeconds: int("WIEDERVERBINDEN_SEKUNDEN", 20),

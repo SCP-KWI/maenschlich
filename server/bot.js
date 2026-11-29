@@ -36,6 +36,9 @@ const CANNED = {
 };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
+// Hat das Gegenüber noch nichts geschrieben, beginnt der Bot das Gespräch.
+export const OPENER = "(Das Gespräch hat begonnen, dein Gegenüber hat noch nichts geschrieben. Schreib eine kurze erste Nachricht, so wie die beschriebene Person einen Chat beginnen würde.)";
+
 /** Gesprächsverlauf ({von: "f"|"g", text}) in Messages fürs Modell umwandeln. */
 export function toMessages(history, max = config.historyMessages) {
   const out = [];
@@ -45,7 +48,8 @@ export function toMessages(history, max = config.historyMessages) {
     if (last && last.role === role) last.content += `\n${m.text}`;
     else out.push({ role, content: m.text });
   }
-  while (out.length && out[0].role !== "user") out.shift();
+  // Hat der Bot angefangen, steht vor seiner ersten Nachricht der Eröffnungs-Hinweis.
+  if (out.length === 0 || out[0].role !== "user") out.unshift({ role: "user", content: OPENER });
   return out;
 }
 
@@ -85,7 +89,6 @@ const FAKE = ["hey", "ja voll", "keine ahnung haha", "was machst du so?", "bin g
  */
 export async function askBot(teamPrompt, history) {
   const messages = toMessages(history);
-  if (messages.length === 0) return { kind: "error", text: pick(CANNED.error) };
   if (config.botMode !== "echt") {
     await new Promise((r) => setTimeout(r, 50 + Math.random() * 150));
     return { kind: "ok", text: FAKE[Math.floor(Math.random() * FAKE.length)], usage: null };
