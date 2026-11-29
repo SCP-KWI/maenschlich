@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Halb Mensch, halb Roboter">
+  <circle cx="32" cy="32" r="30" fill="#dcefee"/>
+  <!-- linke Hälfte: Mensch -->
+  <path d="M32 12c-9 0-16 7.5-16 18 0 9 5 17 16 20z" fill="#f2c9a0"/>
+  <path d="M32 11c-10 0-17 6-17 13 3-4 9-6 17-6z" fill="#5b3a1e"/>
+  <circle cx="24.5" cy="30" r="2.4" fill="#1a1d1c"/>
+  <path d="M24 41c2.5 2 5 2.6 8 2.6" stroke="#1a1d1c" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- rechte Hälfte: Roboter -->
+  <path d="M32 13h12a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H32z" fill="#6b4fa0"/>
+  <line x1="40" y1="13" x2="40" y2="7" stroke="#6b4fa0" stroke-width="2.5"/>
+  <circle cx="40" cy="6" r="2.5" fill="#0e6a6a"/>
+  <rect x="36.5" y="27" width="7" height="6" rx="1" fill="#5cc8bf"/>
+  <path d="M32 40h10v3H32z" fill="#ece6f6"/>
+  <line x1="32" y1="12" x2="32" y2="50" stroke="#1a1d1c" stroke-width="1.2" stroke-dasharray="2 2"/>
+</svg>

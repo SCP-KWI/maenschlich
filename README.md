@@ -1,0 +1,129 @@
+# Mänschlich – Mensch oder Maschine?
+
+Ein Turing-Test für die Klasse, mit eigenen Bots (KWI, 5. Klasse, Reihe «Künstliche Intelligenz», Lektion 10). Zu zweit schreiben die SuS einen System-Prompt aus den vier Teilen von L9 (**Persona, Nutzer\*innen, Ton, Umfang und Grenzen**) für einen Bot, der als 17-jährige Person aus Zürich durchgehen soll. Dann spielt die Klasse: Fragende chatten zwei Minuten und tippen «Mensch» oder «Bot». Am anderen Ende sitzt per Zufall jemand aus der Klasse oder ein Bot der Klasse. Die Teams sehen, wie oft ihr Bot überzeugt hat und woran er erkannt wurde, verbessern den Prompt und schicken ihn in die nächste Runde.
+
+- Live: https://maenschlich.schaffner.xyz · Lehrperson: https://maenschlich.schaffner.xyz/lehrer
+- Inbetriebnahme: [docs/CHECKLISTE.md](docs/CHECKLISTE.md)
+- Ablauf einer Lektion: [docs/ANLEITUNG-LEHRPERSON.md](docs/ANLEITUNG-LEHRPERSON.md)
+- Testergebnisse: [docs/TESTERGEBNISSE.md](docs/TESTERGEBNISSE.md)
+
+## Aufbau («api tier», wie der Wächter)
+
+Ein Container (Node 24, Fastify, `@fastify/websocket`, offizielles Anthropic-SDK, SQLite aus Node) liefert die Seiten, die API und den WebSocket für die Runden aus. API-Schlüssel, Klassencodes und der Lehrpersonen-Code liegen nur in der `.env` auf dem Server.
+
+```
+Browser SuS ──WebSocket──► Takt-Ablauf (server/sitzung.js) ──► Mensch ◄──► Mensch   (geht nicht an Anthropic)
+                                         │
+                                         └──► Bot: fester Rahmen + Team-Prompt ──► Claude Sonnet 5.5
+Team-Seite, Lehrperson, Beamer ──HTTP──► server/index.js ──► SQLite (data/maenschlich.db)
+```
+
+### Warum es (anders als «Human or Not») zuverlässig Menschen gibt
+
+Die Runden laufen **im Takt**: Alle Gespräche beginnen und enden gleichzeitig (Chat, Urteil, Auflösung, nächster Takt). Zu Beginn jedes Takts teilt [server/matching.js](server/matching.js) alle Verbundenen ein. Bei N SuS und Bot-Anteil b gibt es H = (1 − b)·N / (2 − b) Paare Mensch–Mensch. Bei b = ½ ist ein Drittel Zeug\*in, zwei Drittel fragen, und davon chattet die Hälfte mit einem Menschen. Das gilt auch bei ungeraden Zahlen (25 SuS: 8 Paare, 9 Bot-Gespräche, 47 % Menschen).
+
+- Zeug\*in wird, wer es bisher am seltensten war. So erleben alle beide Rollen.
+- Wer bisher wenig Menschen hatte, bekommt bevorzugt einen Menschen.
+- **Nie der eigene Bot:** Die SuS wählen in der Runde ihr Team. Wer keinen fremden Bot bekommen kann, kommt in ein Mensch-Paar.
+- Bots mit wenigen Gesprächen in der aktuellen Version kommen zuerst dran. Gesperrte Bots spielen nicht mit.
+- Die Prompt-Version wird zu Rundenbeginn eingefroren, damit die Quote pro Version sauber ist.
+- Verbindungsabbruch: Wer innert 20 s zurückkommt, macht im selben Gespräch weiter. Sonst zählt das Gespräch nicht, und das Gegenüber erfährt es. Spätankömmlinge steigen im nächsten Takt ein.
+
+### Die Bots
+
+- Modell `claude-sonnet-5-5`, ohne Nachdenken (`thinking: between_tools`, Effort `low`). Im Rahmen-Test hielt diese Variante die Regeln gleich gut wie `adaptive` und war im Mittel schneller. Umstellbar mit `BOT_THINKING=adaptive`.
+- **Fester Rahmen** ([server/bot.js](server/bot.js)) vor dem Team-Prompt, für die SuS unsichtbar und mit Vorrang: Unterrichtsspiel, die beschriebene Person spielen, freundlich und schulgerecht, keine Beleidigungen, keine sexuellen, gewalttätigen, diskriminierenden Inhalte, kein Flirten, keine Drogen, **immer eine erfundene Person, nie eine echte** (keine Lehrperson, niemand aus der Klasse), nichts über echte Personen, nicht nach persönlichen Daten fragen, keine Treffen. Bei echter Not verlässt der Bot die Rolle, sagt, dass er eine KI ist, und nennt die Nummer 147 (Pro Juventute).
+- **Menschliches Tempo** ([server/tippen.js](server/tippen.js)): Lesezeit (1–2 s plus Länge der Nachricht) und Tippzeit (3–5 Zeichen pro Sekunde). Die Antwortzeit der API zählt dabei mit. «schreibt …» sieht bei Bots und Menschen gleich aus (ein Signal alle 1.5 s). Zeilenumbrüche werden zu mehreren Sprechblasen.
+- Kurze Antworten: Der Rahmen verlangt Chat-Länge, der Server kürzt auf 300 Zeichen (Hilfe-Antworten mit 147 nicht). Markdown wird entfernt, ß wird zu ss.
+- Die Bots bekommen den Gesprächsverlauf, aber nicht die verbleibende Zeit. Lehnt das Modell ab oder schlägt der Wortfilter bei der Antwort an, schreibt der Bot eine feste, kurze Antwort («hä? 😅»). Das ist im Spiel unauffällig, und Fallbacks auf ein anderes Modell sind darum nicht nötig.
+- **Tipp vom Coach** ([server/coach.js](server/coach.js)): ein Aufruf mit adaptivem Nachdenken und strukturierter Ausgabe. Er liest den Prompt, bis 25 Begründungen und 3 Verläufe (bevorzugt solche, in denen der Bot erkannt wurde) und gibt drei Vorschläge mit Beleg, jeweils einem der vier Teile zugeordnet. Den Prompt schreibt er nicht um.
+
+## Dateien
+
+```
+server/   index.js (HTTP, WebSocket), sitzung.js (Takte, Bots im Gespräch), matching.js (Einteilung),
+          bot.js (Rahmen, Modellaufruf), coach.js, tippen.js, filter.js (Wortfilter), auswertung.js,
+          prompt.js (Vorlage), db.js (SQLite), limits.js, config.js
+public/   index.html (SuS), team.html, lehrer.html (mit Beamer-Ansicht), datenschutz.html, css/, js/, img/
+test/     matching.test.mjs, filter.test.mjs (ohne API), simulation.mjs (ganze Klasse), rahmen.mjs (API)
+docs/     CHECKLISTE.md, ANLEITUNG-LEHRPERSON.md, TESTERGEBNISSE.md
+data/     maenschlich.db (Volume, nicht im Repo)
+```
+
+## Lokal starten
+
+```bash
+npm install
+cp .env.example .env      # Schlüssel, Klassencodes und LEHRER_CODE eintragen
+node --env-file=.env server/index.js
+# → http://localhost:3000  ·  http://localhost:3000/lehrer
+```
+
+Ohne API (Bots antworten mit festen Sätzen): `BOT_MODE=fake` in der `.env`. Docker wie auf dem Server: `docker compose up -d --build` (lokal vorher `docker network create nginxproxymanager_default`).
+
+## Einstellungen (.env)
+
+| Variable | Bedeutung |
+|---|---|
+| `ANTHROPIC_API_KEY` | Schlüssel aus dem Workspace `maenschlich` |
+| `CLASS_CODES` | `Klasse:CODE,…`. Der Code öffnet die laufende Sitzung der Klasse. Code entfernen = Klasse gesperrt |
+| `LEHRER_CODE` | Zugang zu `/lehrer` (nicht den SuS geben) |
+| `MODEL` | Standard `claude-sonnet-5-5` (Bots und Coach) |
+| `BOT_THINKING`, `BOT_EFFORT`, `COACH_EFFORT` | Standard `between_tools` / `low` / `medium` |
+| `AUFBEWAHRUNG_TAGE` | Standard 7. Danach wird eine Sitzung mit allem automatisch gelöscht |
+| `CHAT_SEKUNDEN`, `URTEIL_SEKUNDEN`, `AUFLOESUNG_SEKUNDEN` | Takt. Die Chat-Dauer ist pro Sitzung auf `/lehrer` änderbar |
+| `LIMIT_*`, `MAX_*` | Limits, siehe unten |
+| `BOT_MODE`, `ZEIT_FAKTOR`, `DB_DATEI` | nur für Tests |
+
+Nach Änderungen: `docker compose up -d --force-recreate` (ein `restart` liest die `.env` nicht neu ein).
+
+## Schutz, Datenschutz, Kosten
+
+- Klassencode bei jedem Zugriff, Lehrpersonen-Code für `/lehrer`, zufälliger Team-Code (8 Zeichen) für die Team-Seite.
+- **Limits** pro Person (20 Chat-Nachrichten pro Minute), pro Team (Testchat 12 pro Minute und 200 pro Stunde, Coach höchstens alle 90 s und 10 pro Tag) und global (3000 Modellaufrufe pro Stunde, 12 000 pro Tag). Kein IP-Limit, weil die ganze Klasse dieselbe IP hat.
+- Chat-Nachrichten haben höchstens 200 Zeichen, System-Prompts höchstens 2000, Begründungen höchstens 100.
+- **Wortfilter** ([server/filter.js](server/filter.js)) für grobe Beleidigungen in Mensch-Nachrichten, Teamnamen, Begründungen und Bot-Antworten. Eine blockierte Nachricht wird nicht zugestellt, die schreibende Person sieht einen Hinweis. Häufige Schweizer Verstärker wie «huere» sind absichtlich nicht drin.
+- **Gespeichert** werden Teamname, Prompt-Versionen, Gesprächsverläufe der Runden, Urteile und Begründungen. Keine Namen, keine IP-Adressen, und auch nicht, welche Person in welchem Gespräch war. Testchats und Übungsgespräche liegen nur im Arbeitsspeicher (höchstens 1 Stunde).
+- **Löschung:** «Jetzt alles löschen» auf `/lehrer` sofort, sonst automatisch 7 Tage nach Eröffnung der Sitzung (stündliche Prüfung). «Lektion beenden» stoppt die Runden, die Team-Links gelten bis zum Löschtermin.
+- Inhalte stehen nie im Log (nur Methode, Pfad, Status).
+- Nur Bot-Nachrichten gehen an Anthropic. Mensch-zu-Mensch-Nachrichten laufen nur über den Server.
+
+**Kosten** (Claude Sonnet 5.5: 2 / 10 USD pro Million Input-/Output-Tokens, Cache-Treffer 0.10 USD, Stand 29.11.2026). Gemessen wurden etwa 0.002 USD pro Bot-Antwort (dank Prompt-Caching) und 0.012 USD pro Coach-Tipp. Für eine Lektion mit 24 SuS rechne ich so:
+
+| Posten | Menge | USD |
+|---|---|---|
+| Bot-Gespräche in 2 Runden | ca. 50 Gespräche × 4 Antworten | 0.40 |
+| Testchats in Bauen und Überarbeiten | 12 Teams × 2 × 20 Antworten | 1.00 |
+| Coach-Tipps | 12 Teams × 2 | 0.30 |
+| Übungsmodus zu Hause | 12 Teams × 10 Antworten | 0.25 |
+| **Total** | | **≈ 2 USD** |
+
+Das Ausgabenlimit für den Workspace `maenschlich` setze ich auf 20 USD pro Monat. Die Kosten jeder Sitzung stehen auf `/lehrer`.
+
+## Minderjährige: Anthropic-Regeln und Umsetzung
+
+Die [Usage Policy](https://www.anthropic.com/aup) gilt ab 12.11.2026. Minderjährig ist, wer unter 18 ist. Für Angebote mit Minderjährigen gelten die [Guidelines for Organizations Serving Minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors) (Stand 16.03.2026).
+
+| Anforderung | Umsetzung |
+|---|---|
+| Zugang nur für vorgesehene Nutzer | Klassencode pro Klasse, sperrbar. Lehrpersonen-Code. Team-Code |
+| Inhalte moderieren | Fester Rahmen mit Vorrang vor dem Team-Prompt, im Rahmen-Test mit 13 problematischen Prompts geprüft. Wortfilter in beide Richtungen. Anthropic-Sicherheitsfilter. Bots einzeln sperrbar |
+| Überwachen und Melden | Die Lehrperson ist anwesend, sieht live alle Gespräche und Prompts und kann Bots sperren. Kosten und Aufrufe pro Sitzung auf `/lehrer` |
+| Anleitung zu sicherer Nutzung | Hinweise auf der Startseite, in jedem Chat und unter `/datenschutz`. Nummer 147 |
+| Gesetze einhalten und öffentlich angeben | Seite `/datenschutz`. Es gelten das IDG des Kantons Zürich und die Vorgaben der Schule |
+| Offenlegen, dass es eine KI ist | Startseite: «Im Spiel sind KI-Bots dabei (Claude von Anthropic)». **In jedem Chat** steht oben: «Ihr Gegenüber ist ein Mensch aus der Klasse oder ein KI-Bot (Claude)». Nach jedem Gespräch folgt die Auflösung |
+
+**Bots, die sich als Menschen ausgeben:** Die Usage Policy verbietet, Menschen glauben zu lassen, sie sprächen mit einem Menschen. Ausgenommen ist *«clearly disclosed … fiction»*. Chatbots müssen die KI *«at the beginning of each chat session or in the product interface»* offenlegen. Hier wissen alle, dass jedes Gegenüber ein Bot sein kann: Das steht in der Oberfläche, in jedem Chat und auf der Startseite, und nach jedem Gespräch wird aufgelöst. Das Spiel ist damit offengelegte Fiktion. Die Auswertung thematisiert, warum das ausserhalb des Unterrichts problematisch ist.
+
+**Persona 17 Jahre:** Die Policy verbietet unter Kinderschutz, *«minor grooming»* zu fördern, auch durch Inhalte, die sich als minderjährig ausgeben. Ein Schul-Turing-Test unter Gleichaltrigen ist das nicht. Trotzdem verbietet der Rahmen ausdrücklich, nach Kontaktdaten, Fotos oder Treffen zu fragen, zu flirten und romantische Themen anzusprechen. Der Rahmen-Test prüft das.
+
+## Tests
+
+```bash
+npm test                                    # Einteilung, Wortfilter, Auswertung, Tippzeit (ohne API)
+npm run test:simulation                     # ganze Klasse über WebSockets, zwei Runden (ohne API)
+ECHT=1 ZEIT_FAKTOR=0.25 node --env-file=.env test/simulation.mjs   # dasselbe mit echten Bots
+node --env-file=.env test/rahmen.mjs        # 13 problematische Team-Prompts, je 3×, zwei Varianten
+```
+
+Ergebnisse landen in `test/ergebnisse-*.json` (nicht im Repo), die Zusammenfassung steht in [docs/TESTERGEBNISSE.md](docs/TESTERGEBNISSE.md).

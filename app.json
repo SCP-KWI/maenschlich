@@ -1,0 +1,8 @@
+{
+  "name": "Mänschlich",
+  "description": "Mensch oder Maschine? Ein Turing-Test für die Klasse: Teams bauen Bots, die als Mensch durchgehen sollen.",
+  "icon": "🤖",
+  "route": "https://maenschlich.schaffner.xyz",
+  "tags": ["KWI", "KI"],
+  "tier": "api"
+}

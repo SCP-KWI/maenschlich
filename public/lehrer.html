@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Lehrperson</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/lehrer.js"></script>
+</head>
+<body>
+  <header class="kopf" id="kopf">
+    <a class="marke" href="/lehrer">
+      <img src="img/logo.svg" alt="" width="36" height="36">
+      <span>Mänschlich · Lehrperson</span>
+    </a>
+    <nav>
+      <button type="button" class="link" id="btn-abmelden" hidden>Abmelden</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="ansicht-login" class="ansicht" hidden>
+      <form id="form-login" class="karte schmal formular" autocomplete="off">
+        <h1>Lehrperson</h1>
+        <label for="eingabe-lehrercode">Lehrpersonen-Code</label>
+        <div class="zeile">
+          <input id="eingabe-lehrercode" type="password" required>
+          <button type="submit">Anmelden</button>
+        </div>
+        <p id="login-fehler" class="fehler" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section id="ansicht-liste" class="ansicht" hidden>
+      <h1>Sitzungen</h1>
+      <p class="lead">Pro Klasse gibt es höchstens eine offene Sitzung. Die SuS kommen mit dem Klassencode hinein. Alle Daten einer Sitzung werden spätestens nach 7 Tagen gelöscht.</p>
+      <div id="klassen" class="wahl"></div>
+      <h2 class="abstand-oben">Alle Sitzungen</h2>
+      <div class="tabelle-wrap"><table class="tabelle" id="sitzungen"></table></div>
+    </section>
+
+    <section id="ansicht-sitzung" class="ansicht" hidden>
+      <div class="zeile weit">
+        <h1 id="s-titel">Klasse</h1>
+        <div class="zeile">
+          <button type="button" id="btn-beamer">Beamer-Ansicht</button>
+          <button type="button" class="link" id="btn-zurueck">Alle Sitzungen</button>
+        </div>
+      </div>
+
+      <div class="karte">
+        <h2>Phase</h2>
+        <div class="phasen" id="phasen"></div>
+        <p id="phase-info" class="klein" role="status"></p>
+        <div class="zeile abstand-oben">
+          <label class="klein">Chat-Dauer
+            <select id="set-dauer">
+              <option value="60">1:00</option><option value="90">1:30</option><option value="120">2:00</option>
+              <option value="150">2:30</option><option value="180">3:00</option>
+            </select></label>
+          <label class="klein">Fragende mit Bot
+            <select id="set-anteil">
+              <option value="0.3333333333">ein Drittel</option><option value="0.5">die Hälfte</option>
+              <option value="0.6666666667">zwei Drittel</option>
+            </select></label>
+          <span class="klein" id="schaetzung"></span>
+        </div>
+      </div>
+
+      <div class="kennzahlen" id="kennzahlen"></div>
+
+      <div class="karte">
+        <h2>Bots</h2>
+        <div class="tabelle-wrap"><table class="tabelle" id="teams"></table></div>
+      </div>
+
+      <div class="karte abstand-oben">
+        <div class="zeile weit">
+          <h2>Gespräche</h2>
+          <label class="klein"><input type="checkbox" id="nur-laufend"> nur laufende</label>
+        </div>
+        <p class="klein">«Beamer» wählt ein Gespräch für die Auswertung aus. Es wird dort ohne Namen gezeigt.</p>
+        <div class="tabelle-wrap"><table class="tabelle" id="gespraeche"></table></div>
+      </div>
+
+      <div class="karte abstand-oben">
+        <h2>Lektion abschliessen</h2>
+        <p class="klein">«Lektion beenden» stoppt alle Runden. Die Teams können mit ihrem Team-Code bis zum Löschtermin weiterarbeiten. «Jetzt alles löschen» entfernt sofort alle Prompts, Gespräche und Urteile dieser Sitzung.</p>
+        <div class="zeile">
+          <button type="button" class="zweit" id="btn-beenden">Lektion beenden</button>
+          <button type="button" class="gefahr" id="btn-loeschen">Jetzt alles löschen</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="ansicht-beamer" class="ansicht beamer-seite" hidden>
+      <div class="zeile weit">
+        <div class="tabs" role="tablist" id="beamer-tabs">
+          <button type="button" role="tab" data-teil="rang" aria-selected="true">Rangliste</button>
+          <button type="button" role="tab" data-teil="woerter" aria-selected="false">Woran erkannt?</button>
+          <button type="button" role="tab" data-teil="gespraeche" aria-selected="false">Gespräche</button>
+          <button type="button" role="tab" data-teil="schluss" aria-selected="false">Zum Schluss</button>
+        </div>
+        <div class="zeile">
+          <button type="button" class="zweit" id="btn-beamer-neu">Aktualisieren</button>
+          <button type="button" class="link" id="btn-beamer-zu">Zurück</button>
+        </div>
+      </div>
+      <div id="beamer-inhalt"></div>
+    </section>
+
+    <dialog id="dlg-gespraech" class="dialog">
+      <div class="zeile weit"><h2 id="dlg-titel">Gespräch</h2><button type="button" class="zweit" id="dlg-zu">Schliessen</button></div>
+      <p id="dlg-info" class="klein"></p>
+      <div id="dlg-verlauf" class="verlauf kurz"></div>
+    </dialog>
+
+    <dialog id="dlg-prompt" class="dialog">
+      <div class="zeile weit"><h2 id="dlgp-titel">Prompt</h2><button type="button" class="zweit" id="dlgp-zu">Schliessen</button></div>
+      <div id="dlgp-inhalt"></div>
+    </dialog>
+  </main>
+</body>
+</html>

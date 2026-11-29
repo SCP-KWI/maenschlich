@@ -1,0 +1,387 @@
+// Team-Seite: System-Prompt bauen, testen, Rückmeldung lesen, Coach, Übungsmodus.
+
+import { $, el, zeige, api, speicher, countdown, datum, ChatAnzeige, abspielen, fehlerText } from "./gemeinsam.js";
+import { FELDER, zusammensetzen } from "./vorlage.js";
+
+const zustand = {
+  code: null,
+  team: null, // Antwort von /api/team
+  dirty: false,
+  geladenVersion: null,
+  pollTimer: null,
+  testLaeuft: false,
+  uebung: null, // { id, stop }
+};
+
+const PHASE = {
+  bauen: "Bauen",
+  runde: "Runde läuft",
+  ueberarbeiten: "Überarbeiten",
+  auswertung: "Auswertung",
+  beendet: "Lektion beendet",
+};
+
+const headers = () => ({ "x-teamcode": zustand.code });
+
+// ---------- Code ----------
+
+function codeAusAdresse() {
+  const h = decodeURIComponent(location.hash.slice(1)).trim().toUpperCase();
+  return /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(h) ? h : null;
+}
+
+$("#form-teamcode").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await oeffnen($("#eingabe-teamcode").value.trim().toUpperCase(), true);
+});
+
+async function oeffnen(code, zeigeFehler) {
+  zustand.code = code;
+  const res = await api("/api/team", { headers: headers() });
+  if (!res.ok) {
+    if (zeigeFehler) {
+      $("#teamcode-fehler").textContent = fehlerText(res.data);
+      $("#teamcode-fehler").hidden = false;
+    }
+    zeige("ansicht-code");
+    return;
+  }
+  zustand.code = res.data.code;
+  history.replaceState(null, "", `/team#${res.data.code}`);
+  speicher.set("maenschlich.team", { id: res.data.id, code: res.data.code, name: res.data.name, klasse: res.data.klasse });
+  speicher.set("maenschlich.meinTeam", res.data.id);
+  zustand.team = res.data;
+  baueFelder();
+  render(true);
+  zeige("ansicht-team");
+  poll();
+}
+
+function poll() {
+  clearTimeout(zustand.pollTimer);
+  zustand.pollTimer = setTimeout(async () => {
+    if (document.visibilityState === "visible") {
+      const res = await api("/api/team", { headers: headers() });
+      if (res.ok) {
+        const vorher = zustand.team;
+        zustand.team = res.data;
+        render(vorher.versionen.length !== res.data.versionen.length);
+      }
+    }
+    poll();
+  }, 5000);
+}
+
+// ---------- Anzeige ----------
+
+function render(editorNeu) {
+  const t = zustand.team;
+  document.title = `Team ${t.name}`;
+  $("#team-titel").textContent = `Team ${t.name}`;
+  $("#phase-badge").textContent = t.phase === "runde" ? `Runde ${t.runde} läuft` : (PHASE[t.phase] ?? t.phase);
+  $("#team-info").replaceChildren(
+    `Klasse ${t.klasse} · Team-Code `, el("strong", {}, t.code),
+    " · Link für zu Hause: ", el("a", { href: `/team#${t.code}` }, `${location.host}/team#${t.code}`),
+    ` · Die Daten werden spätestens am ${datum(t.loeschenAb)} gelöscht. Die Lehrperson kann Prompts und Gespräche lesen.`,
+  );
+
+  const runde = t.phase === "runde";
+  const sperre = $("#sperre");
+  if (runde) {
+    sperre.replaceChildren("Die Runde läuft. Spielen Sie auf Ihrem eigenen Gerät auf der ", el("a", { href: "/" }, "Startseite"), " mit. Danach geht es hier weiter.");
+  } else if (t.gesperrt) {
+    sperre.textContent = "Ihr Bot wurde von der Lehrperson gesperrt. Er nimmt an keiner Runde teil. Sprechen Sie mit der Lehrperson.";
+  } else if (t.phase === "beendet") {
+    sperre.textContent = `Die Lektion ist beendet. Sie können hier bis ${datum(t.loeschenAb)} weiterarbeiten und üben.`;
+  }
+  sperre.hidden = !(runde || t.gesperrt || t.phase === "beendet");
+
+  for (const n of document.querySelectorAll("#form-prompt textarea, #form-prompt button, #form-prompt select")) n.disabled = runde;
+  for (const n of document.querySelectorAll("#form-test textarea, #form-test button, #btn-coach, #btn-ueben")) n.disabled = runde;
+
+  versionsAuswahl();
+  if (editorNeu && !zustand.dirty) {
+    const last = t.versionen.at(-1);
+    ladeVersion(last);
+  }
+  const last = t.versionen.at(-1);
+  $("#test-info").textContent = last
+    ? `Sie testen Version v${last.nr}. Neue Änderungen zuerst speichern.`
+    : "Speichern Sie zuerst eine Version, dann können Sie Ihren Bot hier testen.";
+  renderStatistik();
+}
+
+function versionsAuswahl() {
+  const sel = $("#version-wahl");
+  const v = zustand.team.versionen;
+  const wert = sel.value;
+  sel.replaceChildren(...(v.length ? v.map((x) => el("option", { value: x.nr }, `v${x.nr}`)) : [el("option", { value: "" }, "neu")]));
+  sel.value = zustand.geladenVersion ? String(zustand.geladenVersion) : wert;
+}
+
+$("#version-wahl").addEventListener("change", (e) => {
+  const v = zustand.team.versionen.find((x) => String(x.nr) === e.target.value);
+  if (!v) return;
+  if (zustand.dirty && !confirm("Ungespeicherte Änderungen gehen verloren. Version laden?")) {
+    e.target.value = String(zustand.geladenVersion ?? "");
+    return;
+  }
+  ladeVersion(v);
+});
+
+// ---------- Editor ----------
+
+function baueFelder() {
+  const box = $("#felder");
+  box.replaceChildren(
+    ...FELDER.map((f) =>
+      el("div", { class: "feld" },
+        el("label", { for: `feld-${f.key}` }, f.label),
+        el("p", { class: "klein", id: `hilfe-${f.key}` }, f.hilfe),
+        el("textarea", { id: `feld-${f.key}`, rows: f.key === "frei" ? "2" : "3", "aria-describedby": `hilfe-${f.key}`,
+                         placeholder: f.beispiel, maxlength: "2000" }),
+      ),
+    ),
+  );
+  for (const f of FELDER) $(`#feld-${f.key}`).addEventListener("input", () => {
+    zustand.dirty = true;
+    vorschau();
+  });
+}
+
+function felderLesen() {
+  return Object.fromEntries(FELDER.map((f) => [f.key, $(`#feld-${f.key}`).value]));
+}
+
+function ladeVersion(v) {
+  for (const f of FELDER) $(`#feld-${f.key}`).value = v?.felder?.[f.key] ?? "";
+  zustand.geladenVersion = v?.nr ?? null;
+  zustand.dirty = false;
+  if (v) $("#version-wahl").value = String(v.nr);
+  vorschau();
+}
+
+function vorschau() {
+  const text = zusammensetzen(felderLesen());
+  $("#vorschau").textContent = text || "(noch leer)";
+  const max = zustand.team?.maxPrompt ?? 2000;
+  const z = $("#prompt-zeichen");
+  z.textContent = `${text.length} / ${max}`;
+  z.classList.toggle("fehler", text.length > max);
+  $("#prompt-meldung").textContent = zustand.dirty ? "Ungespeicherte Änderungen." : "";
+}
+
+$("#form-prompt").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await api("/api/team/version", { method: "POST", body: { felder: felderLesen() }, headers: headers() });
+  const m = $("#prompt-meldung");
+  if (!res.ok) {
+    m.textContent = fehlerText(res.data);
+    return;
+  }
+  zustand.dirty = false;
+  zustand.geladenVersion = res.data.nr;
+  const r = await api("/api/team", { headers: headers() });
+  if (r.ok) zustand.team = r.data;
+  render(false);
+  testChat.leeren();
+  m.textContent = res.data.unveraendert
+    ? `Keine Änderung, es bleibt bei v${res.data.nr}.`
+    : `Gespeichert als v${res.data.nr}. Diese Version spielt in der nächsten Runde mit.`;
+});
+
+// ---------- Testchat ----------
+
+const testChat = new ChatAnzeige($("#test-verlauf"), $("#test-tippt"));
+
+$("#btn-test-neu").addEventListener("click", async () => {
+  await api("/api/team/test/neu", { method: "POST", body: {}, headers: headers() });
+  testChat.leeren();
+});
+
+chatEingabe($("#eingabe-test"), $("#form-test"), async (text) => {
+  const f = $("#test-fehler");
+  f.hidden = true;
+  if (zustand.testLaeuft) return false;
+  zustand.testLaeuft = true;
+  testChat.add("ich", text);
+  const res = await api("/api/team/test", { method: "POST", body: { text }, headers: headers() });
+  if (!res.ok || res.data.blockiert) {
+    f.textContent = res.data.blockiert ? "Diese Nachricht wurde nicht gesendet: Sie enthält ein beleidigendes Wort." : fehlerText(res.data);
+    f.hidden = false;
+  } else {
+    await abspielen(testChat, res.data.antworten);
+  }
+  zustand.testLaeuft = false;
+  return true;
+});
+
+function chatEingabe(feld, form, senden) {
+  feld.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = feld.value.trim();
+    if (!text) return;
+    feld.value = "";
+    const ok = await senden(text);
+    if (ok === false) feld.value = text;
+  });
+}
+
+// ---------- Rückmeldung ----------
+
+const prozent = (x, y) => (y ? Math.round((x / y) * 100) : 0);
+
+function renderStatistik() {
+  const s = zustand.team.statistik;
+  const quoten = $("#quoten");
+  if (!s) {
+    quoten.replaceChildren(el("p", { class: "klein" }, "Während der Runde ist die Statistik ausgeblendet."));
+    for (const id of ["#vergleich", "#begruendungen", "#verlaeufe"]) $(id).replaceChildren();
+    return;
+  }
+  const mitDaten = s.versionen.filter((v) => v.gespraeche > 0);
+  if (mitDaten.length === 0) {
+    quoten.replaceChildren(el("p", { class: "klein" }, "Noch keine Gespräche aus einer Runde."));
+  } else {
+    quoten.replaceChildren(...mitDaten.map((v) => {
+      const balken = el("span");
+      balken.style.width = `${prozent(v.menschGehalten, v.gespraeche)}%`;
+      return el("div", { class: "quote" },
+        el("strong", {}, `v${v.nr}`),
+        el("div", { class: "spur", role: "img", "aria-label": `${v.menschGehalten} von ${v.gespraeche}` }, balken),
+        el("span", { class: "wert" }, `${v.menschGehalten} von ${v.gespraeche}`));
+    }));
+  }
+  const vergleich = $("#vergleich");
+  if (mitDaten.length >= 2) {
+    const [a, b] = mitDaten.slice(-2);
+    const pa = prozent(a.menschGehalten, a.gespraeche);
+    const pb = prozent(b.menschGehalten, b.gespraeche);
+    const satz = pb > pa ? "Die Überarbeitung hat etwas gebracht." : pb < pa ? "Die neue Version hat weniger überzeugt." : "Gleich wie vorher.";
+    vergleich.replaceChildren(
+      el("strong", {}, `v${a.nr} → v${b.nr}: ${pa} % → ${pb} %. ${satz}`),
+      el("span", { class: "klein" }, " Bei so wenigen Gesprächen spielt der Zufall noch eine grosse Rolle."));
+  } else vergleich.replaceChildren();
+
+  const erkannt = s.urteile.filter((u) => u.urteil === "bot");
+  const ueberzeugt = s.urteile.filter((u) => u.urteil === "mensch");
+  const liste = (items) => items.length
+    ? el("ul", { class: "liste" }, ...items.map((u) => el("li", {}, `«${u.begruendung}» `,
+        el("span", { class: "klein" }, `(v${u.version}, ${u.sicher ? "sicher" : "eher"})`))))
+    : el("p", { class: "klein" }, "Noch keine.");
+  $("#begruendungen").replaceChildren(
+    el("h3", {}, `Als Bot erkannt (${erkannt.length})`), liste(erkannt),
+    el("h3", {}, `Für einen Menschen gehalten (${ueberzeugt.length})`), liste(ueberzeugt));
+
+  const offen = new Set([...document.querySelectorAll("#verlaeufe details[open]")].map((d) => d.dataset.id));
+  $("#verlaeufe").replaceChildren(
+    ...(s.verlaeufe.length ? [...s.verlaeufe].reverse().map((c) =>
+      el("details", { class: "verlauf-box", "data-id": c.id, open: offen.has(c.id) },
+        el("summary", {}, `Runde ${c.runde} · v${c.version} · ${c.urteil === "mensch" ? "für Mensch gehalten" : "als Bot erkannt"} (${c.sicher ? "sicher" : "eher"})`),
+        el("p", { class: "klein" }, `Begründung: «${c.begruendung}»`),
+        el("div", { class: "verlauf kurz" },
+          ...(c.nachrichten.length ? c.nachrichten.map((m) => el("div", { class: m.von === "g" ? "blase ich" : "blase" },
+            m.von === "g" ? m.text : `Fragende*r: ${m.text}`)) : [el("p", { class: "klein" }, "Keine Nachrichten.")]))))
+      : [el("p", { class: "klein" }, "Noch keine.")]));
+}
+
+$("#btn-coach").addEventListener("click", async () => {
+  const box = $("#coach");
+  const btn = $("#btn-coach");
+  btn.disabled = true;
+  box.replaceChildren(el("p", { class: "klein" }, "Der Coach liest Ihren Prompt und die Gespräche … (etwa 20 Sekunden)"));
+  const res = await api("/api/team/coach", { method: "POST", body: {}, headers: headers() });
+  btn.disabled = false;
+  if (!res.ok) {
+    box.replaceChildren(el("p", { class: "fehler" },
+      res.data.error === "warten" ? `Bitte noch ${res.data.sekunden} Sekunden warten.` : fehlerText(res.data)));
+    return;
+  }
+  box.replaceChildren(
+    el("p", { class: "klein" }, `Zu Version v${res.data.version}:`),
+    ...res.data.tipps.map((t, i) => el("div", { class: "tipp" },
+      el("span", { class: "badge an" }, t.teil), " ", el("strong", {}, `${i + 1}. `), t.vorschlag,
+      el("p", { class: "klein" }, t.beleg))));
+});
+
+// ---------- Übungsmodus ----------
+
+const uebenChat = new ChatAnzeige($("#ueben-verlauf"), $("#ueben-tippt"));
+
+$("#btn-ueben").addEventListener("click", async () => {
+  const f = $("#ueben-fehler");
+  f.hidden = true;
+  $("#ueben-ergebnis").hidden = true;
+  const res = await api("/api/uebung/start", { method: "POST", body: {}, headers: headers() });
+  if (!res.ok) {
+    f.textContent = fehlerText(res.data);
+    f.hidden = false;
+    return;
+  }
+  zustand.uebung?.stop?.();
+  uebenChat.leeren();
+  uebenChat.add("system", "Ihr Gegenüber ist ein Bot aus Ihrer Klasse. Welches Team?");
+  $("#ueben-chat").hidden = false;
+  $("#ueben-uhr").hidden = false;
+  $("#btn-ueben").disabled = true;
+  const id = res.data.id;
+  zustand.uebung = { id, stop: countdown($("#ueben-uhr"), res.data.msLeft, { onEnde: () => uebungEnde(id) }) };
+});
+
+chatEingabe($("#eingabe-ueben"), $("#form-ueben"), async (text) => {
+  const u = zustand.uebung;
+  if (!u) return false;
+  uebenChat.add("ich", text);
+  const res = await api("/api/uebung/nachricht", { method: "POST", body: { id: u.id, text }, headers: headers() });
+  if (!res.ok || res.data.blockiert) {
+    $("#ueben-fehler").textContent = res.data.blockiert ? "Diese Nachricht wurde nicht gesendet." : fehlerText(res.data);
+    $("#ueben-fehler").hidden = false;
+    return true;
+  }
+  await abspielen(uebenChat, res.data.antworten, () => zustand.uebung?.id === u.id);
+  return true;
+});
+
+async function uebungEnde(id) {
+  if (zustand.uebung?.id !== id) return;
+  zustand.uebung = null;
+  $("#ueben-chat").hidden = true;
+  $("#ueben-uhr").hidden = true;
+  $("#btn-ueben").disabled = zustand.team?.phase === "runde";
+  const res = await api("/api/uebung/ende", { method: "POST", body: { id }, headers: headers() });
+  const box = $("#ueben-ergebnis");
+  box.textContent = res.ok ? `Das war der Bot von Team ${res.data.team} (v${res.data.version}). Hätten Sie ihn erkannt?` : "Übung beendet.";
+  box.hidden = false;
+}
+
+// ---------- Tabs ----------
+
+for (const tab of document.querySelectorAll('[role="tab"]')) {
+  tab.addEventListener("click", () => {
+    for (const t of document.querySelectorAll('[role="tab"]')) {
+      const an = t === tab;
+      t.setAttribute("aria-selected", String(an));
+      $(`#${t.getAttribute("aria-controls")}`).hidden = !an;
+    }
+  });
+}
+
+window.addEventListener("beforeunload", (e) => {
+  if (zustand.dirty) e.preventDefault();
+});
+
+// ---------- Los ----------
+
+const start = codeAusAdresse() ?? speicher.get("maenschlich.team")?.code;
+if (start) oeffnen(start, false);
+else zeige("ansicht-code");
+window.addEventListener("hashchange", () => {
+  const c = codeAusAdresse();
+  if (c && c !== zustand.code) oeffnen(c, true);
+});

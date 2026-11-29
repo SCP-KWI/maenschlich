@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mänschlich</title>
+  <meta name="description" content="Mensch oder Maschine? Ein Turing-Test für die Klasse mit eigenen Bots">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/sus.js"></script>
+</head>
+<body>
+  <header class="kopf">
+    <a class="marke" href="/">
+      <img src="img/logo.svg" alt="" width="36" height="36">
+      <span>Mänschlich</span>
+    </a>
+    <nav>
+      <a href="/team">Team-Seite</a>
+      <a href="/datenschutz">Datenschutz &amp; KI</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Start: Klassencode -->
+    <section id="ansicht-start" class="ansicht" hidden>
+      <div class="karte start">
+        <img class="logo" src="img/logo.svg" alt="" width="96" height="96">
+        <h1>Mänschlich</h1>
+        <p class="untertitel">Mensch oder Maschine?</p>
+        <p class="lead">Zu zweit schreiben Sie einen System-Prompt für einen Bot, der im Chat als Mensch durchgehen soll. Dann spielt die Klasse einen Turing-Test: Sie chatten zwei Minuten und tippen, ob am anderen Ende ein Mensch aus der Klasse oder ein Bot sitzt.</p>
+        <div class="hinweis ki" role="note">
+          <strong>Im Spiel sind KI-Bots dabei</strong> (Claude von Anthropic). Sie geben sich als Menschen aus, aber <strong>nur in diesem Spiel</strong>, und Sie wissen das. Nach jedem Gespräch erfahren Sie, ob es ein Mensch oder ein Bot war.
+        </div>
+        <div class="hinweis" role="note">
+          Die Gespräche sind für Ihre Mitschüler*innen anonym. <strong>Die Lehrperson kann alle Gespräche während der Lektion lesen.</strong> Geben Sie keine echten Namen und keine persönlichen Daten ein. Nachrichten an Bots gehen an Anthropic, Nachrichten zwischen Menschen nicht.
+        </div>
+        <form id="form-code" class="formular" autocomplete="off">
+          <label for="eingabe-code">Klassencode</label>
+          <div class="zeile">
+            <input id="eingabe-code" class="code-feld" required maxlength="40" autocapitalize="characters" spellcheck="false">
+            <button type="submit">Los</button>
+          </div>
+          <p id="code-fehler" class="fehler" role="alert" hidden></p>
+        </form>
+        <p class="klein">Zu Hause weiterarbeiten? <a href="/team">Mit dem Team-Code zur Team-Seite</a></p>
+      </div>
+    </section>
+
+    <!-- Wartezimmer: je nach Phase -->
+    <section id="ansicht-lobby" class="ansicht" hidden>
+      <div id="lobby"></div>
+      <p class="klein"><button type="button" class="link" id="btn-abmelden">Anderen Klassencode eingeben</button></p>
+    </section>
+
+    <!-- Runde -->
+    <section id="ansicht-runde" class="ansicht runde" hidden>
+      <div class="zeile weit">
+        <h1 id="runde-titel">Runde</h1>
+        <label class="klein">Mein Team
+          <select id="team-wahl"></select>
+        </label>
+      </div>
+      <p class="klein">Damit Sie nie mit Ihrem eigenen Bot chatten.</p>
+
+      <div id="runde-warten" class="karte aufloesung" hidden>
+        <p class="symbol" aria-hidden="true">⏳</p>
+        <p class="gross" id="warten-titel">Gleich geht es los</p>
+        <p id="warten-text" class="klein"></p>
+      </div>
+
+      <div id="runde-chat" hidden>
+        <div id="rolle" class="rolle"></div>
+        <div class="zeile weit">
+          <span class="klein" id="ki-zeile"></span>
+          <span class="uhr" id="uhr" aria-label="verbleibende Zeit">2:00</span>
+        </div>
+        <div class="balken" aria-hidden="true"><span id="balken"></span></div>
+        <div class="chat abstand-oben">
+          <div id="verlauf" class="verlauf" aria-live="polite"></div>
+          <div id="tippt" class="tippt" aria-live="polite"></div>
+          <form id="form-chat" class="chat-form" autocomplete="off">
+            <label for="eingabe-nachricht" class="sr-only">Nachricht</label>
+            <textarea id="eingabe-nachricht" rows="1" maxlength="200" placeholder="Nachricht …" required></textarea>
+            <button type="submit">Senden</button>
+          </form>
+        </div>
+        <p class="zeile weit klein"><span id="zeichen">0 / 200</span><span>Die Lehrperson kann mitlesen.</span></p>
+        <p id="chat-hinweis" class="fehler" role="alert" hidden></p>
+      </div>
+
+      <form id="runde-urteil" class="karte urteil" hidden>
+        <h2>Ihr Urteil</h2>
+        <p class="klein">Zeit: <span class="uhr" id="uhr-urteil">0:40</span></p>
+        <fieldset class="sr-reset">
+          <legend class="sr-only">Mensch oder Bot?</legend>
+          <div class="knopfwahl gross" id="wahl-urteil">
+            <button type="button" data-wert="mensch" aria-pressed="false">🙂 Mensch</button>
+            <button type="button" data-wert="bot" aria-pressed="false">🤖 Bot</button>
+          </div>
+        </fieldset>
+        <fieldset class="sr-reset">
+          <legend class="sr-only">Wie sicher?</legend>
+          <div class="knopfwahl" id="wahl-sicher">
+            <button type="button" data-wert="sicher" aria-pressed="false">sicher</button>
+            <button type="button" data-wert="eher" aria-pressed="true">eher</button>
+          </div>
+        </fieldset>
+        <label for="eingabe-grund">Woran haben Sie es gemerkt?</label>
+        <input id="eingabe-grund" maxlength="100" required class="voll" placeholder="z. B. zu perfekte Rechtschreibung">
+        <p class="zeile weit klein"><span id="grund-zeichen">0 / 100</span><span>Pflichtfeld</span></p>
+        <p id="urteil-fehler" class="fehler" role="alert" hidden></p>
+        <div class="zeile rechts"><button type="submit" id="btn-urteil">Abgeben</button></div>
+      </form>
+
+      <div id="runde-ergebnis" class="karte aufloesung" hidden></div>
+    </section>
+  </main>
+</body>
+</html>

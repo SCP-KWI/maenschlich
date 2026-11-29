@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team-Seite</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/team.js"></script>
+</head>
+<body>
+  <header class="kopf">
+    <a class="marke" href="/">
+      <img src="img/logo.svg" alt="" width="36" height="36">
+      <span>Mänschlich</span>
+    </a>
+    <nav>
+      <a href="/">Startseite</a>
+      <a href="/datenschutz">Datenschutz &amp; KI</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="ansicht-code" class="ansicht" hidden>
+      <form id="form-teamcode" class="karte start formular" autocomplete="off">
+        <h1>Team-Seite</h1>
+        <p class="lead">Mit dem Team-Code können Sie an Ihrem Bot weiterarbeiten und seine Statistik ansehen, auch zu Hause, bis die Daten gelöscht werden.</p>
+        <label for="eingabe-teamcode">Team-Code</label>
+        <div class="zeile">
+          <input id="eingabe-teamcode" class="code-feld" required maxlength="9" placeholder="ABCD-EFGH" spellcheck="false">
+          <button type="submit">Öffnen</button>
+        </div>
+        <p id="teamcode-fehler" class="fehler" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section id="ansicht-team" class="ansicht" hidden>
+      <div class="zeile weit">
+        <h1 id="team-titel">Team</h1>
+        <span id="phase-badge" class="badge an"></span>
+      </div>
+      <p class="klein" id="team-info"></p>
+      <div id="sperre" class="hinweis" role="status" hidden></div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-bauen" aria-controls="teil-bauen" aria-selected="true">Bauen und testen</button>
+        <button type="button" role="tab" id="tab-rueck" aria-controls="teil-rueck" aria-selected="false">Rückmeldung</button>
+        <button type="button" role="tab" id="tab-ueben" aria-controls="teil-ueben" aria-selected="false">Üben</button>
+      </div>
+
+      <!-- Bauen -->
+      <div id="teil-bauen" class="tab-teil" role="tabpanel" aria-labelledby="tab-bauen">
+        <div class="zwei">
+          <form id="form-prompt" class="karte" autocomplete="off">
+            <div class="zeile weit">
+              <h2>System-Prompt</h2>
+              <label class="klein">Version
+                <select id="version-wahl"></select>
+              </label>
+            </div>
+            <p class="klein">Ihr Bot soll im Chat als 17-jährige Person aus Zürich durchgehen. Füllen Sie die vier Teile aus. Feste Regeln (freundlich, schulgerecht, keine echten Personen, keine persönlichen Daten) gelten immer zusätzlich, die müssen Sie nicht hineinschreiben.</p>
+            <div id="felder"></div>
+            <details>
+              <summary>So sieht Ihr System-Prompt zusammengesetzt aus</summary>
+              <pre id="vorschau" class="vorschau"></pre>
+            </details>
+            <p class="zeile weit"><span id="prompt-zeichen" class="klein">0 / 2000</span>
+              <button type="submit" id="btn-speichern">Als neue Version speichern</button></p>
+            <p id="prompt-meldung" class="klein" role="status"></p>
+          </form>
+
+          <div class="karte">
+            <div class="zeile weit">
+              <h2>Testchat</h2>
+              <button type="button" class="link" id="btn-test-neu">Neuer Testchat</button>
+            </div>
+            <p class="klein" id="test-info">Speichern Sie zuerst eine Version.</p>
+            <div class="chat">
+              <div id="test-verlauf" class="verlauf" aria-live="polite"></div>
+              <div id="test-tippt" class="tippt"></div>
+              <form id="form-test" class="chat-form" autocomplete="off">
+                <label for="eingabe-test" class="sr-only">Nachricht an Ihren Bot</label>
+                <textarea id="eingabe-test" rows="1" maxlength="200" placeholder="Testen Sie Ihren Bot …" required></textarea>
+                <button type="submit">Senden</button>
+              </form>
+            </div>
+            <p id="test-fehler" class="fehler" role="alert" hidden></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rückmeldung -->
+      <div id="teil-rueck" class="tab-teil stapel" role="tabpanel" aria-labelledby="tab-rueck" hidden>
+        <div class="karte">
+          <h2>Täuschungsquote</h2>
+          <p class="klein">In wie vielen Gesprächen wurde Ihr Bot für einen Menschen gehalten?</p>
+          <div id="quoten"></div>
+          <p id="vergleich"></p>
+        </div>
+        <div class="karte">
+          <div class="zeile weit">
+            <h2>Tipp vom Coach</h2>
+            <button type="button" id="btn-coach" class="zweit">Drei Vorschläge holen</button>
+          </div>
+          <p class="klein">Ein KI-Modell liest Ihren Prompt, die Begründungen und einige Verläufe. Es schlägt vor, was Sie ändern könnten. Umschreiben müssen Sie selbst.</p>
+          <div id="coach" aria-live="polite"></div>
+        </div>
+        <div class="karte">
+          <h2>Woran wurde Ihr Bot erkannt?</h2>
+          <div id="begruendungen"></div>
+        </div>
+        <div class="karte">
+          <h2>Gesprächsverläufe</h2>
+          <p class="klein">Die Fragenden bleiben anonym.</p>
+          <div id="verlaeufe"></div>
+        </div>
+      </div>
+
+      <!-- Üben -->
+      <div id="teil-ueben" class="tab-teil" role="tabpanel" aria-labelledby="tab-ueben" hidden>
+        <div class="karte">
+          <h2>Übungsmodus</h2>
+          <p><strong>Hier sind alle Gegenüber Bots</strong>, und zwar zufällige Bots aus Ihrer Klasse (nie Ihr eigener). Menschen gibt es im Übungsmodus keine. Die Spiele zählen nicht für die Statistik.</p>
+          <div class="zeile"><button type="button" id="btn-ueben">Übungsgespräch starten</button>
+            <span class="uhr" id="ueben-uhr" hidden>2:00</span></div>
+          <div class="chat abstand-oben" id="ueben-chat" hidden>
+            <div id="ueben-verlauf" class="verlauf" aria-live="polite"></div>
+            <div id="ueben-tippt" class="tippt"></div>
+            <form id="form-ueben" class="chat-form" autocomplete="off">
+              <label for="eingabe-ueben" class="sr-only">Nachricht</label>
+              <textarea id="eingabe-ueben" rows="1" maxlength="200" placeholder="Nachricht …" required></textarea>
+              <button type="submit">Senden</button>
+            </form>
+          </div>
+          <p id="ueben-ergebnis" class="hinweis" role="status" hidden></p>
+          <p id="ueben-fehler" class="fehler" role="alert" hidden></p>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

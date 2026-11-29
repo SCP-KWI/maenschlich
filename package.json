@@ -1,0 +1,23 @@
+{
+  "name": "maenschlich",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mänschlich – Mensch oder Maschine? Ein Turing-Test für die Klasse mit eigenen Bots (KWI)",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.mjs",
+    "test:simulation": "node test/simulation.mjs",
+    "test:rahmen": "node test/rahmen.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@fastify/static": "^10.1.12",
+    "@fastify/websocket": "^11.3.7",
+    "fastify": "^5.12.8"
+  }
+}
