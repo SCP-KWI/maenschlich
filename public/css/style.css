@@ -294,3 +294,8 @@ body.beamer main { max-width: 1400px; }
 .beamer-seite .klein, .beamer-seite .quote .wert, .beamer-seite .tabs button { font-size: 0.9em; }
 .beamer-seite .blase { font-size: 1em; }
 .beamer-seite .verlauf.kurz { max-height: none; }
+.schalter { display: flex; gap: 0.4rem; align-items: flex-start; font-weight: 400; margin: 0.2rem 0 0.6rem; }
+.schalter input { margin-top: 0.2rem; }
+.gut-box { background: var(--gut-weich); }
+.warn-box { background: var(--stopp-weich); }
+.warn-box q { font-style: italic; }

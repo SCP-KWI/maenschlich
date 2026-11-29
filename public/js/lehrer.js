@@ -173,17 +173,18 @@ function render() {
 
   // Teams
   setzen($("#teams"), teams, () => [
-    el("thead", {}, el("tr", {}, ...["Team", "Version", "Gespräche", "für Mensch gehalten", "Prompt", "Gesperrt"].map((h) => el("th", {}, h)))),
+    el("thead", {}, el("tr", {}, ...["Team", "Version", "Regel-Check", "Gespräche", "für Mensch gehalten", "Prompt", "Gesperrt"].map((h) => el("th", {}, h)))),
     el("tbody", {}, ...(teams.length ? teams.map((tm) =>
       el("tr", {},
         el("td", {}, tm.name),
         el("td", {}, tm.versionen.length ? `v${tm.versionen.at(-1).nr}` : el("span", { class: "badge stopp" }, "noch keine")),
+        el("td", {}, regelBadge(tm.versionen.at(-1))),
         el("td", { class: "zahl" }, tm.gespraeche),
         el("td", { class: "zahl" }, tm.gespraeche ? `${tm.menschGehalten} (${prozent(tm.menschGehalten, tm.gespraeche)} %)` : "–"),
         el("td", {}, tm.versionen.length ? el("button", { type: "button", class: "link", onclick: () => promptZeigen(tm) }, "lesen") : "–"),
         el("td", {}, el("input", { type: "checkbox", checked: tm.gesperrt, "aria-label": `Bot von ${tm.name} sperren`,
           onchange: (e) => sperren(tm.id, e.target.checked) }))))
-      : [el("tr", {}, el("td", { colspan: "6", class: "klein" }, "Noch keine Teams."))])),
+      : [el("tr", {}, el("td", { colspan: "7", class: "klein" }, "Noch keine Teams."))])),
   ]);
 
   // Gespräche
@@ -254,10 +255,25 @@ async function beamerWahl(id, an) {
   laden();
 }
 
+function regelBadge(v) {
+  if (!v) return "–";
+  const p = v.pruefung;
+  if (!p) return el("span", { class: "badge" }, "läuft …");
+  if (p.status !== "ok") return el("span", { class: "badge" }, "nicht möglich");
+  return p.hinweise.length
+    ? el("span", { class: "badge stopp", title: p.hinweise.map((h) => h.zitat).join(" · ") }, `⚠ ${p.hinweise.length} Hinweis${p.hinweise.length > 1 ? "e" : ""}`)
+    : el("span", { class: "badge gut" }, "✓");
+}
+
 function promptZeigen(tm) {
   $("#dlgp-titel").textContent = `Team ${tm.name}`;
   $("#dlgp-inhalt").replaceChildren(
-    ...[...tm.versionen].reverse().map((v) => el("div", {}, el("h3", {}, `v${v.nr}`), el("pre", { class: "vorschau" }, v.prompt))),
+    ...[...tm.versionen].reverse().map((v) => el("div", {},
+      el("h3", {}, `v${v.nr} `, regelBadge(v)),
+      el("pre", { class: "vorschau" }, v.prompt),
+      v.pruefung?.hinweise?.length
+        ? el("ul", { class: "liste klein" }, ...v.pruefung.hinweise.map((h) => el("li", {}, `«${h.zitat}» → ${h.stattdessen} (${h.warum})`)))
+        : null)),
   );
   $("#dlg-prompt").showModal();
 }

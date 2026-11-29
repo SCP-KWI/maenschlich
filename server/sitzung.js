@@ -318,18 +318,19 @@ class Live {
   sendOutcome(conv, only = null) {
     const f = this.people.get(conv.frager);
     const z = conv.zeuge && this.people.get(conv.zeuge);
+    const naechsterIn = this.msUntilNextTakt();
     if (conv.status === "abgebrochen") {
-      if (!only || only === f) send(f?.ws, { t: "abgebrochen", grund: conv.abortReason });
-      if (z && (!only || only === z)) send(z.ws, { t: "abgebrochen", grund: conv.abortReason });
+      if (!only || only === f) send(f?.ws, { t: "abgebrochen", grund: conv.abortReason, naechsterIn });
+      if (z && (!only || only === z)) send(z.ws, { t: "abgebrochen", grund: conv.abortReason, naechsterIn });
       return;
     }
     if (!only || only === f) {
       const team = conv.teamId ? store.team(conv.teamId) : null;
       const version = conv.versionId ? store.version(conv.versionId)?.nr : null;
       send(f?.ws, { t: "aufloesung", war: conv.art, team: team?.name ?? null, version,
-                    urteil: conv.verdict?.urteil ?? null, richtig: conv.verdict?.urteil === conv.art });
+                    urteil: conv.verdict?.urteil ?? null, richtig: conv.verdict?.urteil === conv.art, naechsterIn });
     }
-    if (z && (!only || only === z)) send(z.ws, { t: "ergebnis", gehaltenFuer: conv.verdict?.urteil ?? null });
+    if (z && (!only || only === z)) send(z.ws, { t: "ergebnis", gehaltenFuer: conv.verdict?.urteil ?? null, naechsterIn });
   }
 
   endVerdict() {

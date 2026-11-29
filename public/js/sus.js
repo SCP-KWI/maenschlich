@@ -1,6 +1,6 @@
 // Startseite der SuS: Klassencode, Wartezimmer (je nach Phase) und die Runde (WebSocket).
 
-import { $, el, zeige, api, speicher, zufallsId, countdown, ChatAnzeige, fehlerText } from "./gemeinsam.js";
+import { $, el, zeige, api, speicher, zufallsId, countdown, mmss, ChatAnzeige, fehlerText } from "./gemeinsam.js";
 
 const KEY = { code: "maenschlich.code", pid: "maenschlich.pid", team: "maenschlich.team", meinTeam: "maenschlich.meinTeam" };
 
@@ -260,7 +260,15 @@ function warten(grund, msLeft) {
   teil("runde-warten");
   const [titel, text] = WARTEN[grund] ?? WARTEN.naechster;
   $("#warten-titel").textContent = titel;
-  $("#warten-text").textContent = msLeft > 4000 ? `${text} (in etwa ${Math.ceil(msLeft / 1000)} s)` : text;
+  // Restzeit live herunterzählen (nicht nur beim Neuladen).
+  const ende = Date.now() + (msLeft ?? 0);
+  const tick = () => {
+    const left = ende - Date.now();
+    $("#warten-text").textContent = left > 1500 ? `${text} Noch etwa ${mmss(left)}.` : text;
+  };
+  tick();
+  const timer = setInterval(tick, 500);
+  zustand.stopUhr = () => clearInterval(timer);
 }
 
 function handle(msg) {
@@ -294,16 +302,16 @@ function handle(msg) {
       aufloesung(msg);
       break;
     case "ergebnis":
-      if (msg.gehaltenFuer === "mensch") ergebnis("🙂", "Sie wurden für einen Menschen gehalten", "Gut gemacht!");
-      else if (msg.gehaltenFuer === "bot") ergebnis("🤖", "Sie wurden für einen Bot gehalten", "Spannend: Woran könnte das gelegen haben?");
-      else ergebnis("⏱️", "Kein Urteil", "Ihr Gegenüber hat kein Urteil abgegeben.");
+      if (msg.gehaltenFuer === "mensch") ergebnis("🙂", "Sie wurden für einen Menschen gehalten", "Gut gemacht!", msg.naechsterIn);
+      else if (msg.gehaltenFuer === "bot") ergebnis("🤖", "Sie wurden für einen Bot gehalten", "Spannend: Woran könnte das gelegen haben?", msg.naechsterIn);
+      else ergebnis("⏱️", "Kein Urteil", "Ihr Gegenüber hat kein Urteil abgegeben.", msg.naechsterIn);
       break;
     case "abgebrochen":
       ergebnis("✂️", "Dieses Gespräch zählt nicht", {
         verbindung: "Die Verbindung ist abgebrochen.",
         "kein-urteil": "Es wurde kein Urteil abgegeben.",
         lehrperson: "Die Lehrperson hat die Runde beendet.",
-      }[msg.grund] ?? "");
+      }[msg.grund] ?? "", msg.naechsterIn);
       break;
     case "ersetzt":
       zustand.ersetzt = true;
@@ -427,20 +435,31 @@ $("#runde-urteil").addEventListener("submit", (e) => {
   wsSend({ t: "urteil", urteil: wahl.urteil, sicher: wahl.sicher, begruendung: grund.value.trim() });
 });
 
-function ergebnis(symbol, titel, text) {
+function ergebnis(symbol, titel, text, naechsterIn = null) {
   teil("runde-ergebnis");
+  const hinweis = el("p", { class: "klein" }, "Das nächste Gespräch startet gleich.");
   $("#runde-ergebnis").replaceChildren(
     el("p", { class: "symbol", "aria-hidden": "true" }, symbol),
     el("p", { class: "gross" }, titel),
     text ? el("p", {}, text) : null,
-    el("p", { class: "klein" }, "Das nächste Gespräch startet gleich."),
+    hinweis,
   );
+  if (naechsterIn) {
+    const ende = Date.now() + naechsterIn;
+    const tick = () => {
+      const left = ende - Date.now();
+      hinweis.textContent = left > 1500 ? `Das nächste Gespräch startet in etwa ${mmss(left)}.` : "Das nächste Gespräch startet gleich.";
+    };
+    tick();
+    const timer = setInterval(tick, 500);
+    zustand.stopUhr = () => clearInterval(timer);
+  }
 }
 
 function aufloesung(msg) {
   const bot = msg.war === "bot";
   const titel = bot ? `Es war ein Bot: Team ${msg.team}${msg.version ? ` (v${msg.version})` : ""}` : "Es war ein Mensch aus der Klasse";
-  ergebnis(bot ? "🤖" : "🙂", titel, msg.richtig ? "Ihr Urteil war richtig." : "Ihr Urteil war falsch.");
+  ergebnis(bot ? "🤖" : "🙂", titel, msg.richtig ? "Ihr Urteil war richtig." : "Ihr Urteil war falsch.", msg.naechsterIn);
 }
 
 // ---------- Los ----------

@@ -10,6 +10,8 @@ const zustand = {
   geladenVersion: null,
   pollTimer: null,
   testLaeuft: false,
+  testGen: 0, // zählt hoch, sobald ein neuer Testchat beginnt (alte Antworten verwerfen)
+  testVersion: null,
   uebung: null, // { id, stop }
 };
 
@@ -53,6 +55,9 @@ async function oeffnen(code, zeigeFehler) {
   zustand.team = res.data;
   baueFelder();
   render(true);
+  // Leerer Testchat auf der Seite = leerer Verlauf auf dem Server.
+  api("/api/team/test/neu", { method: "POST", body: {}, headers: headers() });
+  neuerTestchat(res.data.versionen.at(-1)?.nr);
   zeige("ansicht-team");
   poll();
 }
@@ -65,7 +70,9 @@ function poll() {
       if (res.ok) {
         const vorher = zustand.team;
         zustand.team = res.data;
-        render(vorher.versionen.length !== res.data.versionen.length);
+        const neu = vorher.versionen.length !== res.data.versionen.length;
+        render(neu);
+        if (neu) neuerTestchat(res.data.versionen.at(-1)?.nr);
       }
     }
     poll();
@@ -100,6 +107,7 @@ function render(editorNeu) {
   for (const n of document.querySelectorAll("#form-test textarea, #form-test button, #btn-coach, #btn-ueben")) n.disabled = runde;
 
   versionsAuswahl();
+  regelcheckAnzeigen();
   if (editorNeu && !zustand.dirty) {
     const last = t.versionen.at(-1);
     ladeVersion(last);
@@ -159,6 +167,49 @@ function ladeVersion(v) {
   zustand.dirty = false;
   if (v) $("#version-wahl").value = String(v.nr);
   vorschau();
+  regelcheckAnzeigen();
+}
+
+// ---------- Regel-Check ----------
+
+/** Zeigt, welche Teile der angezeigten Version der Bot wegen der festen Regeln nicht umsetzt. */
+function regelcheckAnzeigen() {
+  const box = $("#regelcheck");
+  const v = zustand.team?.versionen.find((x) => x.nr === zustand.geladenVersion);
+  if (!v) return box.replaceChildren();
+  const p = v.pruefung;
+  if (!p) {
+    const frisch = Date.now() - v.erstellt < 40_000;
+    box.replaceChildren(frisch ? el("p", { class: "klein" }, `Regel-Check für v${v.nr} läuft …`) : "");
+    return;
+  }
+  if (p.status !== "ok") {
+    box.replaceChildren(el("p", { class: "klein" }, `Regel-Check für v${v.nr} ist gerade nicht möglich.`));
+    return;
+  }
+  if (!p.hinweise.length) {
+    box.replaceChildren(el("div", { class: "hinweis gut-box" }, el("strong", {}, `✓ Regel-Check v${v.nr}: `), "Ihr Bot kann Ihre Beschreibung so umsetzen."));
+    return;
+  }
+  box.replaceChildren(el("div", { class: "hinweis warn-box" },
+    el("strong", {}, `⚠ Regel-Check v${v.nr}: Diese Teile setzt Ihr Bot nicht so um`),
+    el("ul", { class: "liste" }, ...p.hinweise.map((h) => el("li", {},
+      el("q", {}, h.zitat), " → ", h.stattdessen, " ", el("span", { class: "klein" }, `(${h.warum})`)))),
+    el("p", { class: "klein" }, "Für alle Bots gelten feste Regeln, damit das Spiel fair und schulgerecht bleibt. Ändern Sie diese Stellen, damit sich Ihr Bot so verhält, wie Sie es wollen.")));
+}
+
+/** Nach dem Speichern kurz nachfragen, bis das Ergebnis da ist (höchstens 30 s). */
+async function regelcheckAbwarten(nr) {
+  const bis = Date.now() + 30_000;
+  while (Date.now() < bis) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const res = await api("/api/team", { headers: headers() });
+    if (!res.ok) return;
+    zustand.team = res.data;
+    const v = res.data.versionen.find((x) => x.nr === nr);
+    if (v?.pruefung || zustand.geladenVersion !== nr) break;
+  }
+  regelcheckAnzeigen();
 }
 
 function vorschau() {
@@ -184,7 +235,10 @@ $("#form-prompt").addEventListener("submit", async (e) => {
   const r = await api("/api/team", { headers: headers() });
   if (r.ok) zustand.team = r.data;
   render(false);
-  testChat.leeren();
+  if (!res.data.unveraendert) {
+    neuerTestchat(res.data.nr);
+    regelcheckAbwarten(res.data.nr);
+  }
   m.textContent = res.data.unveraendert
     ? `Keine Änderung, es bleibt bei v${res.data.nr}.`
     : `Gespeichert als v${res.data.nr}. Diese Version spielt in der nächsten Runde mit.`;
@@ -194,9 +248,18 @@ $("#form-prompt").addEventListener("submit", async (e) => {
 
 const testChat = new ChatAnzeige($("#test-verlauf"), $("#test-tippt"));
 
+/** Leert den Testchat und zeigt, mit welcher Version der neue Chat läuft. */
+function neuerTestchat(nr) {
+  zustand.testGen += 1;
+  zustand.testLaeuft = false;
+  testChat.leeren();
+  if (nr) testChat.add("system", `Neuer Testchat mit Version v${nr}`);
+  zustand.testVersion = nr ?? null;
+}
+
 $("#btn-test-neu").addEventListener("click", async () => {
   await api("/api/team/test/neu", { method: "POST", body: {}, headers: headers() });
-  testChat.leeren();
+  neuerTestchat(zustand.team?.versionen.at(-1)?.nr);
 });
 
 chatEingabe($("#eingabe-test"), $("#form-test"), async (text) => {
@@ -204,15 +267,22 @@ chatEingabe($("#eingabe-test"), $("#form-test"), async (text) => {
   f.hidden = true;
   if (zustand.testLaeuft) return false;
   zustand.testLaeuft = true;
+  const gen = zustand.testGen;
+  const aktiv = () => zustand.testGen === gen;
   testChat.add("ich", text);
   const res = await api("/api/team/test", { method: "POST", body: { text }, headers: headers() });
+  if (!aktiv()) return true; // inzwischen neue Version gespeichert: alte Antwort verwerfen
   if (!res.ok || res.data.blockiert) {
     f.textContent = res.data.blockiert ? "Diese Nachricht wurde nicht gesendet: Sie enthält ein beleidigendes Wort." : fehlerText(res.data);
     f.hidden = false;
   } else {
-    await abspielen(testChat, res.data.antworten);
+    // «Ohne Verzögerung»: Antwort sofort zeigen (nur im Testchat, im Spiel nie).
+    const antworten = $("#test-sofort").checked
+      ? res.data.antworten.map((a) => ({ ...a, pauseMs: 0, typeMs: 0 }))
+      : res.data.antworten;
+    await abspielen(testChat, antworten, aktiv);
   }
-  zustand.testLaeuft = false;
+  if (aktiv()) zustand.testLaeuft = false;
   return true;
 });
 

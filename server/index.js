@@ -14,6 +14,7 @@ import { store } from "./db.js";
 import { getLive, dropLive, recordUsage, send } from "./sitzung.js";
 import { askBot } from "./bot.js";
 import { coachTips } from "./coach.js";
+import { checkPrompt } from "./regelcheck.js";
 import { cleanFields, composePrompt } from "./prompt.js";
 import { cleanMessage, isOffensive } from "./filter.js";
 import { bubblePlan } from "./tippen.js";
@@ -166,7 +167,9 @@ function teamView(team, session) {
     runde: session.runde,
     gesperrt: Boolean(team.gesperrt),
     loeschenAb: session.loeschen_ab,
-    versionen: versions.map((v) => ({ nr: v.nr, felder: JSON.parse(v.felder), prompt: v.prompt, erstellt: v.erstellt })),
+    versionen: versions.map((v) => ({
+      nr: v.nr, felder: JSON.parse(v.felder), prompt: v.prompt, erstellt: v.erstellt, pruefung: parseCheck(v),
+    })),
     // Während einer Runde keine Statistik: Die Teammitglieder spielen gerade selbst mit.
     statistik: inRound ? null : teamStats(team.id),
     maxPrompt: config.maxPromptChars,
@@ -192,8 +195,25 @@ app.post("/api/team/version", async (request, reply) => {
   if (last && last.prompt === prompt) return { nr: last.nr, unveraendert: true };
   const v = store.addVersion(t.team.id, fields, prompt);
   testChats.delete(t.team.id); // neuer Prompt = neuer Testchat
+  regelCheck(t.session.id, v);
   return { nr: v.nr };
 });
+
+/** Prüft eine neue Version im Hintergrund; das Ergebnis holt die Team-Seite ab. */
+function regelCheck(sessionId, version) {
+  if (check(globalChecks(config.limits))) {
+    store.setCheck(version.id, { status: "fehler" });
+    return;
+  }
+  checkPrompt(version.prompt)
+    .then((r) => {
+      recordUsage(sessionId, r.usage);
+      store.setCheck(version.id, { status: r.status, hinweise: r.hinweise ?? [] });
+    })
+    .catch(() => store.setCheck(version.id, { status: "fehler" }));
+}
+
+const parseCheck = (v) => (v.pruefung ? JSON.parse(v.pruefung) : null);
 
 // ---------- Testchat und Übungsmodus (der Browser zeigt das Tippen an) ----------
 
@@ -368,7 +388,7 @@ app.get("/api/lehrer/sitzung/:id", async (request, reply) => {
     const stats = teamStats(t.id, { withTranscripts: false });
     return {
       id: t.id, name: t.name, gesperrt: Boolean(t.gesperrt),
-      versionen: versions.map((v) => ({ nr: v.nr, prompt: v.prompt })),
+      versionen: versions.map((v) => ({ nr: v.nr, prompt: v.prompt, pruefung: parseCheck(v) })),
       gespraeche: stats.total.gespraeche, menschGehalten: stats.total.menschGehalten,
     };
   });

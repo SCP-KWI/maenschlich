@@ -3,3 +3,7 @@ node_modules/
 data/*
 !data/.gitkeep
 test/ergebnisse-*.json
+
+# Lokale Testdateien (Codes, Datenbank)
+.env.*
+!.env.example

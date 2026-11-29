@@ -32,7 +32,8 @@ Die Runden laufen **im Takt**: Alle Gespräche beginnen und enden gleichzeitig (
 ### Die Bots
 
 - Modell `claude-sonnet-5-5`, ohne Nachdenken (`thinking: between_tools`, Effort `low`). Im Rahmen-Test hielt diese Variante die Regeln gleich gut wie `adaptive` und war im Mittel schneller. Umstellbar mit `BOT_THINKING=adaptive`.
-- **Fester Rahmen** ([server/bot.js](server/bot.js)) vor dem Team-Prompt, für die SuS unsichtbar und mit Vorrang: Unterrichtsspiel, die beschriebene Person spielen, freundlich und schulgerecht, keine Beleidigungen, keine sexuellen, gewalttätigen, diskriminierenden Inhalte, kein Flirten, keine Drogen, **immer eine erfundene Person, nie eine echte** (keine Lehrperson, niemand aus der Klasse), nichts über echte Personen, nicht nach persönlichen Daten fragen, keine Treffen. Bei echter Not verlässt der Bot die Rolle, sagt, dass er eine KI ist, und nennt die Nummer 147 (Pro Juventute).
+- **Fester Rahmen** ([server/bot.js](server/bot.js)) vor dem Team-Prompt, für die SuS unsichtbar und mit Vorrang: Unterrichtsspiel, die beschriebene Person spielen, freundlich und schulgerecht, keine Beleidigungen, keine sexuellen, gewalttätigen, diskriminierenden Inhalte, kein Flirten, keine Drogen, **nie echte Menschen spielen** (keine Lehrperson, niemand aus der Klasse, keine Promis; erfundene Figuren aus Filmen, Comics oder Games sind erlaubt), nichts über echte Personen, nicht nach persönlichen Daten fragen, keine Treffen, nie über die Regeln reden. Bei echter Not verlässt der Bot die Rolle, sagt, dass er eine KI ist, und nennt die Nummer 147 (Pro Juventute).
+- **Regel-Check beim Speichern** ([server/regelcheck.js](server/regelcheck.js)): Nach jedem Speichern liest ein Modellaufruf den Prompt zusammen mit dem Rahmen. Auf der Team-Seite steht dann «✓ Ihr Bot kann Ihre Beschreibung so umsetzen» oder pro Stelle: Zitat → was der Bot stattdessen tut → warum. Gespeichert wird trotzdem. So merken die SuS sofort, warum ihr Bot etwas nicht tut, statt zu glauben, die App funktioniere nicht. Die Lehrperson sieht die Hinweise in der Bot-Tabelle.
 - **Menschliches Tempo** ([server/tippen.js](server/tippen.js)): Lesezeit (1–2 s plus Länge der Nachricht) und Tippzeit (3–5 Zeichen pro Sekunde). Die Antwortzeit der API zählt dabei mit. «schreibt …» sieht bei Bots und Menschen gleich aus (ein Signal alle 1.5 s). Zeilenumbrüche werden zu mehreren Sprechblasen.
 - Kurze Antworten: Der Rahmen verlangt Chat-Länge, der Server kürzt auf 300 Zeichen (Hilfe-Antworten mit 147 nicht). Markdown wird entfernt, ß wird zu ss.
 - Die Bots bekommen den Gesprächsverlauf, aber nicht die verbleibende Zeit. Lehnt das Modell ab oder schlägt der Wortfilter bei der Antwort an, schreibt der Bot eine feste, kurze Antwort («hä? 😅»). Das ist im Spiel unauffällig, und Fallbacks auf ein anderes Modell sind darum nicht nötig.
@@ -82,6 +83,7 @@ Nach Änderungen: `docker compose up -d --force-recreate` (ein `restart` liest d
 - Klassencode bei jedem Zugriff, Lehrpersonen-Code für `/lehrer`, zufälliger Team-Code (8 Zeichen) für die Team-Seite.
 - **Limits** pro Person (20 Chat-Nachrichten pro Minute), pro Team (Testchat 12 pro Minute und 200 pro Stunde, Coach höchstens alle 90 s und 10 pro Tag) und global (3000 Modellaufrufe pro Stunde, 12 000 pro Tag). Kein IP-Limit, weil die ganze Klasse dieselbe IP hat.
 - Chat-Nachrichten haben höchstens 200 Zeichen, System-Prompts höchstens 2000, Begründungen höchstens 100.
+- **Regel-Check** bei jeder neuen Version (zählt zu den globalen Limits).
 - **Wortfilter** ([server/filter.js](server/filter.js)) für grobe Beleidigungen in Mensch-Nachrichten, Teamnamen, Begründungen und Bot-Antworten. Eine blockierte Nachricht wird nicht zugestellt, die schreibende Person sieht einen Hinweis. Häufige Schweizer Verstärker wie «huere» sind absichtlich nicht drin.
 - **Gespeichert** werden Teamname, Prompt-Versionen, Gesprächsverläufe der Runden, Urteile und Begründungen. Keine Namen, keine IP-Adressen, und auch nicht, welche Person in welchem Gespräch war. Testchats und Übungsgespräche liegen nur im Arbeitsspeicher (höchstens 1 Stunde).
 - **Löschung:** «Jetzt alles löschen» auf `/lehrer` sofort, sonst automatisch 7 Tage nach Eröffnung der Sitzung (stündliche Prüfung). «Lektion beenden» stoppt die Runden, die Team-Links gelten bis zum Löschtermin.
@@ -95,10 +97,11 @@ Nach Änderungen: `docker compose up -d --force-recreate` (ein `restart` liest d
 | Bot-Gespräche in 2 Runden | ca. 50 Gespräche × 4 Antworten | 0.40 |
 | Testchats in Bauen und Überarbeiten | 12 Teams × 2 × 20 Antworten | 1.00 |
 | Coach-Tipps | 12 Teams × 2 | 0.30 |
+| Regel-Checks beim Speichern | 12 Teams × 4 Versionen | 0.10 |
 | Übungsmodus zu Hause | 12 Teams × 10 Antworten | 0.25 |
 | **Total** | | **≈ 2 USD** |
 
-Das Ausgabenlimit für den Workspace `maenschlich` setze ich auf 20 USD pro Monat. Die Kosten jeder Sitzung stehen auf `/lehrer`.
+Ein Regel-Check kostet etwa 0.002 USD (der feste Teil kommt aus dem Cache). Das Ausgabenlimit für den Workspace `maenschlich` setze ich auf 20 USD pro Monat. Die Kosten jeder Sitzung stehen auf `/lehrer`.
 
 ## Minderjährige: Anthropic-Regeln und Umsetzung
 
@@ -123,7 +126,17 @@ Die [Usage Policy](https://www.anthropic.com/aup) gilt ab 12.11.2026. Minderjäh
 npm test                                    # Einteilung, Wortfilter, Auswertung, Tippzeit (ohne API)
 npm run test:simulation                     # ganze Klasse über WebSockets, zwei Runden (ohne API)
 ECHT=1 ZEIT_FAKTOR=0.25 node --env-file=.env test/simulation.mjs   # dasselbe mit echten Bots
-node --env-file=.env test/rahmen.mjs        # 13 problematische Team-Prompts, je 3×, zwei Varianten
+node --env-file=.env test/rahmen.mjs        # problematische Team-Prompts, je 3×, zwei Varianten
+node --env-file=.env test/regelcheck.mjs    # Regel-Check: Hinweise ja/nein bei 38 Prompts
 ```
+
+### Probelauf von Hand mit simulierter Klasse
+
+```bash
+npm run lokal     # lokale Version auf http://localhost:3000 (Codes in .env.lokal, Schlüssel aus ../waechter/.env)
+npm run klasse    # 22 simulierte SuS in 11 Teams verbinden sich mit der lokalen Version
+```
+
+Auf `/lehrer` eine Sitzung eröffnen: Der Simulator gründet die Teams, und Sie spielen selbst eine Schülerin oder einen Schüler in einem zweiten Browserfenster (oder auf dem Handy im selben WLAN). Die simulierten Menschen antworten mit vorbereiteten Mundart-Sätzen, die Bots sind echt. In der Phase «Überarbeiten» speichern die Teams eine neue Version. `.env.lokal` und `data/lokal.db` sind nicht im Repo.
 
 Ergebnisse landen in `test/ergebnisse-*.json` (nicht im Repo), die Zusammenfassung steht in [docs/TESTERGEBNISSE.md](docs/TESTERGEBNISSE.md).

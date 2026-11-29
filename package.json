@@ -1,6 +1,6 @@
 {
   "name": "maenschlich",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Mänschlich – Mensch oder Maschine? Ein Turing-Test für die Klasse mit eigenen Bots (KWI)",
   "type": "module",
@@ -9,7 +9,10 @@
     "start": "node server/index.js",
     "test": "node --test test/*.test.mjs",
     "test:simulation": "node test/simulation.mjs",
-    "test:rahmen": "node test/rahmen.mjs"
+    "test:rahmen": "node test/rahmen.mjs",
+    "lokal": "node --env-file=../waechter/.env --env-file=.env.lokal server/index.js",
+    "klasse": "node scripts/klasse.mjs",
+    "test:regelcheck": "node test/regelcheck.mjs"
   },
   "engines": {
     "node": ">=24"

@@ -67,6 +67,7 @@
             <p class="zeile weit"><span id="prompt-zeichen" class="klein">0 / 2000</span>
               <button type="submit" id="btn-speichern">Als neue Version speichern</button></p>
             <p id="prompt-meldung" class="klein" role="status"></p>
+            <div id="regelcheck" aria-live="polite"></div>
           </form>
 
           <div class="karte">
@@ -75,6 +76,7 @@
               <button type="button" class="link" id="btn-test-neu">Neuer Testchat</button>
             </div>
             <p class="klein" id="test-info">Speichern Sie zuerst eine Version.</p>
+            <label class="klein schalter"><input type="checkbox" id="test-sofort"> Ohne Verzögerung (Antworten sofort zeigen, im Spiel tippt der Bot immer im menschlichen Tempo)</label>
             <div class="chat">
               <div id="test-verlauf" class="verlauf" aria-live="polite"></div>
               <div id="test-tippt" class="tippt"></div>

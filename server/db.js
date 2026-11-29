@@ -81,6 +81,13 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS nachrichten_gespraech ON nachrichten (gespraech_id);
 `);
 
+// Spalte für den Regel-Check (ab Version 1.1), bei älteren Datenbanken nachrüsten.
+try {
+  db.exec("ALTER TABLE versionen ADD COLUMN pruefung TEXT");
+} catch {
+  /* gibt es schon */
+}
+
 const q = (sql) => db.prepare(sql);
 
 const S = {
@@ -109,6 +116,7 @@ const S = {
   latestVersion: q(`SELECT * FROM versionen WHERE team_id = ? ORDER BY nr DESC LIMIT 1`),
   version: q(`SELECT * FROM versionen WHERE id = ?`),
   versionsOfTeam: q(`SELECT * FROM versionen WHERE team_id = ? ORDER BY nr`),
+  setCheck: q(`UPDATE versionen SET pruefung = ? WHERE id = ?`),
 
   insertConv: q(`INSERT INTO gespraeche (id, sitzung_id, runde, takt, art, team_id, version_id, start, status)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'laeuft')`),
@@ -175,6 +183,7 @@ export const store = {
   latestVersion: (teamId) => S.latestVersion.get(teamId),
   version: (id) => S.version.get(id),
   versionsOfTeam: (teamId) => S.versionsOfTeam.all(teamId),
+  setCheck: (versionId, result) => S.setCheck.run(JSON.stringify(result), versionId),
 
   createConv(id, sessionId, runde, takt, art, teamId, versionId) {
     S.insertConv.run(id, sessionId, runde, takt, art, teamId, versionId, Date.now());
