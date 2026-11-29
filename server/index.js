@@ -172,6 +172,7 @@ function teamView(team, session) {
     })),
     // Während einer Runde keine Statistik: Die Teammitglieder spielen gerade selbst mit.
     statistik: inRound ? null : teamStats(team.id),
+    rundeStartIn: inRound ? getLive(session.id).startIn() : 0,
     maxPrompt: config.maxPromptChars,
   };
 }

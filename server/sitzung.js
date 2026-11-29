@@ -126,7 +126,10 @@ class Live {
   }
 
   msUntilNextTakt() {
-    if (!this.takt) return scale(config.timing.startSeconds);
+    if (!this.takt) {
+      const left = (this.firstTaktAt ?? 0) - Date.now();
+      return left > 0 ? left : scale(config.timing.startSeconds);
+    }
     const t = config.timing;
     const left = Math.max(0, this.takt.endsAt - Date.now());
     if (this.takt.phase === "chat") return left + scale(t.verdictSeconds + t.revealSeconds);
@@ -148,9 +151,18 @@ class Live {
       p.bots.clear();
     }
     const s = this.session();
+    // Vorlauf: Wer noch auf der Team-Seite ist, wird gewarnt und zur Startseite geholt.
+    const lead = scale(config.timing.leadSeconds);
+    this.firstTaktAt = Date.now() + lead;
     this.broadcast({ t: "phase", phase: s.phase, runde: s.runde });
-    this.broadcast({ t: "warten", grund: "start", msLeft: scale(config.timing.startSeconds) });
-    this.schedule(() => this.startTakt(), scale(config.timing.startSeconds));
+    this.broadcast({ t: "warten", grund: "start", msLeft: lead });
+    this.schedule(() => this.startTakt(), lead);
+  }
+
+  /** Zeit bis zum ersten Gespräch der Runde (0, wenn schon ein Takt läuft). */
+  startIn() {
+    if (this.takt) return 0;
+    return Math.max(0, (this.firstTaktAt ?? 0) - Date.now());
   }
 
   /**
@@ -474,6 +486,7 @@ class Live {
       verbunden: people.filter((p) => p.connected).length,
       ohneTeam: people.filter((p) => p.connected && !p.teamId).length,
       takt,
+      startIn: this.session()?.phase === "runde" ? this.startIn() : 0,
       rundeEndetNachTakt: Boolean(this.stopAfterTakt),
       laufend: this.takt
         ? this.takt.convIds.map((id) => {

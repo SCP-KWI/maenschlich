@@ -186,3 +186,54 @@ export const FEHLER = {
   coach: "Der Coach ist gerade nicht erreichbar. Bitte später nochmals.",
 };
 export const fehlerText = (data) => FEHLER[data?.error] ?? "Etwas ist schiefgelaufen. Bitte nochmals versuchen.";
+
+// ---------- Emoji-Auswahl neben einem Eingabefeld ----------
+
+const EMOJIS = [
+  "😂", "🤣", "😅", "😊", "🙂", "😉", "😏", "😍", "🥰", "😎", "🤔", "🙄", "😬", "😭", "🥲", "😴",
+  "🤯", "😡", "🥺", "🫠", "🙈", "🤷", "👀", "💀", "🤡", "🤖", "🔥", "✨", "💯", "👍", "👎", "🙏",
+  "❤️", "💔", "🎉", "⚽", "🍕", "🎮", "📚", "🐶",
+];
+
+/**
+ * Knopf «🙂», der eine Emoji-Auswahl öffnet und das Emoji an der Cursor-Stelle einfügt.
+ * Die Auswahl hängt am Formular (position: relative), damit sie auf dem Handy nicht übersteht.
+ */
+export function emojiKnopf(feld) {
+  const panel = el("div", { class: "emoji-panel", role: "group", "aria-label": "Emoji auswählen", hidden: true });
+  const knopf = el("button", { type: "button", class: "emoji-knopf", title: "Emoji einfügen", "aria-label": "Emoji einfügen", "aria-expanded": "false" }, "🙂");
+  const zu = () => {
+    panel.hidden = true;
+    knopf.setAttribute("aria-expanded", "false");
+  };
+  for (const e of EMOJIS) {
+    panel.append(el("button", { type: "button", class: "emoji", "aria-label": e, onclick: () => {
+      const max = feld.maxLength > 0 ? feld.maxLength : Infinity;
+      if (feld.value.length + e.length > max) return;
+      const start = feld.selectionStart ?? feld.value.length;
+      const ende = feld.selectionEnd ?? start;
+      feld.setRangeText(e, start, ende, "end");
+      feld.dispatchEvent(new Event("input", { bubbles: true }));
+      feld.focus();
+    } }, e));
+  }
+  knopf.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    knopf.setAttribute("aria-expanded", String(!panel.hidden));
+  });
+  document.addEventListener("click", (ev) => {
+    if (!panel.hidden && !panel.contains(ev.target) && ev.target !== knopf) zu();
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !panel.hidden) {
+      zu();
+      knopf.focus();
+    }
+  });
+  feld.form?.addEventListener("submit", zu);
+  // Knopf vor «Senden», Auswahl ans Formular
+  const senden = feld.form?.querySelector('button[type="submit"]');
+  feld.form?.insertBefore(knopf, senden ?? null);
+  feld.form?.append(panel);
+  return knopf;
+}

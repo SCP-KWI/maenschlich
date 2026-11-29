@@ -1,6 +1,6 @@
 // Team-Seite: System-Prompt bauen, testen, Rückmeldung lesen, Coach, Übungsmodus.
 
-import { $, el, zeige, api, speicher, countdown, datum, ChatAnzeige, abspielen, fehlerText } from "./gemeinsam.js";
+import { $, el, zeige, api, speicher, countdown, datum, ChatAnzeige, abspielen, fehlerText, emojiKnopf } from "./gemeinsam.js";
 import { FELDER, zusammensetzen } from "./vorlage.js";
 
 const zustand = {
@@ -76,7 +76,7 @@ function poll() {
       }
     }
     poll();
-  }, 5000);
+  }, 3000);
 }
 
 // ---------- Anzeige ----------
@@ -94,8 +94,9 @@ function render(editorNeu) {
 
   const runde = t.phase === "runde";
   const sperre = $("#sperre");
+  rundenWechsel(t);
   if (runde) {
-    sperre.replaceChildren("Die Runde läuft. Spielen Sie auf Ihrem eigenen Gerät auf der ", el("a", { href: "/" }, "Startseite"), " mit. Danach geht es hier weiter.");
+    if (!zustand.wechsel) sperre.replaceChildren("Die Runde läuft. Spielen Sie auf Ihrem eigenen Gerät auf der ", el("a", { href: "/" }, "Startseite"), " mit. Danach geht es hier weiter.");
   } else if (t.gesperrt) {
     sperre.textContent = "Ihr Bot wurde von der Lehrperson gesperrt. Er nimmt an keiner Runde teil. Sprechen Sie mit der Lehrperson.";
   } else if (t.phase === "beendet") {
@@ -136,6 +137,49 @@ $("#version-wahl").addEventListener("change", (e) => {
   }
   ladeVersion(v);
 });
+
+// ---------- Rundenstart: zur Startseite wechseln ----------
+
+/**
+ * Startet eine Runde, zeigt die Seite einen Countdown und wechselt kurz vor dem ersten
+ * Gespräch zur Startseite, damit niemand die erste Runde verpasst.
+ */
+function rundenWechsel(t) {
+  if (t.phase !== "runde") {
+    $("#sperre").classList.remove("start-warnung");
+    zustand.wechsel?.stop();
+    zustand.wechsel = null;
+    zustand.hierBleiben = false;
+    return;
+  }
+  if (zustand.wechsel || zustand.hierBleiben) return;
+  const wechselIn = t.rundeStartIn > 6000 ? t.rundeStartIn - 3000 : 8000;
+  const ende = Date.now() + wechselIn;
+  const zeit = el("strong");
+  const box = $("#sperre");
+  box.classList.add("start-warnung");
+  box.replaceChildren(
+    el("p", { class: "gross-text" }, `Runde ${t.runde} startet!`),
+    el("p", {}, "Jede Person spielt auf dem eigenen Gerät. Diese Seite wechselt in ", zeit, " zur Startseite."),
+    el("div", { class: "zeile" },
+      el("button", { type: "button", onclick: () => (location.href = "/") }, "Jetzt mitspielen"),
+      el("button", { type: "button", class: "zweit", onclick: () => {
+        zustand.hierBleiben = true;
+        zustand.wechsel?.stop();
+        box.classList.remove("start-warnung");
+        render(false);
+      } }, "Hier bleiben")),
+  );
+  box.hidden = false;
+  const tick = () => {
+    const left = ende - Date.now();
+    zeit.textContent = `${Math.max(0, Math.ceil(left / 1000))} Sekunden`;
+    if (left <= 0) location.href = "/";
+  };
+  tick();
+  const timer = setInterval(tick, 250);
+  zustand.wechsel = { stop: () => clearInterval(timer) };
+}
 
 // ---------- Editor ----------
 
@@ -247,6 +291,7 @@ $("#form-prompt").addEventListener("submit", async (e) => {
 // ---------- Testchat ----------
 
 const testChat = new ChatAnzeige($("#test-verlauf"), $("#test-tippt"));
+emojiKnopf($("#eingabe-test"));
 
 /** Leert den Testchat und zeigt, mit welcher Version der neue Chat läuft. */
 function neuerTestchat(nr) {
@@ -383,6 +428,7 @@ $("#btn-coach").addEventListener("click", async () => {
 // ---------- Übungsmodus ----------
 
 const uebenChat = new ChatAnzeige($("#ueben-verlauf"), $("#ueben-tippt"));
+emojiKnopf($("#eingabe-ueben"));
 
 $("#btn-ueben").addEventListener("click", async () => {
   const f = $("#ueben-fehler");

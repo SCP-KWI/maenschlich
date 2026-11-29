@@ -299,3 +299,25 @@ body.beamer main { max-width: 1400px; }
 .gut-box { background: var(--gut-weich); }
 .warn-box { background: var(--stopp-weich); }
 .warn-box q { font-style: italic; }
+.start-warnung { background: var(--akzent); color: var(--akzent-text); font-size: 1.05rem; }
+.start-warnung .gross-text { font-size: 1.4rem; font-weight: 800; margin: 0; }
+.start-warnung button { background: var(--akzent-text); color: var(--akzent); border-color: var(--akzent-text); }
+.start-warnung button.zweit { background: transparent; color: var(--akzent-text); }
+.chat-form { position: relative; }
+.emoji-knopf {
+  background: var(--flaeche); color: var(--text); border-color: var(--rand);
+  padding: 0.4rem 0.55rem; font-size: 1.2rem; line-height: 1;
+}
+.emoji-knopf[aria-expanded="true"] { border-color: var(--akzent); }
+.emoji-panel {
+  position: absolute; right: 0.6rem; bottom: calc(100% + 4px); z-index: 10;
+  display: grid; grid-template-columns: repeat(8, 2.3rem); gap: 2px; padding: 6px;
+  max-width: calc(100% - 1.2rem); overflow-x: auto;
+  background: var(--flaeche); border: 1px solid var(--rand); border-radius: 10px;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.18);
+}
+.emoji-panel .emoji {
+  background: none; border: none; color: inherit; font-size: 1.35rem; padding: 0.2rem; border-radius: 6px; font-weight: 400;
+}
+.emoji-panel .emoji:hover, .emoji-panel .emoji:focus-visible { background: var(--flaeche-2); }
+@media (max-width: 420px) { .emoji-panel { grid-template-columns: repeat(7, 2.3rem); } }

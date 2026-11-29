@@ -13,7 +13,7 @@ export const FELDER = [
   },
   {
     key: "ton", label: "Ton",
-    hilfe: "Wie schreibt Ihr Bot? Länge, Gross-/Kleinschreibung, Tippfehler, Emojis, Dialekt, Tempo …",
+    hilfe: "Wie schreibt Ihr Bot? Länge, Gross-/Kleinschreibung, Tippfehler, Abkürzungen (ka, iwie, vllt …), Jugendsprache, Emojis, Dialekt, Unsinn …",
     beispiel: "Du schreibst …",
   },
   {

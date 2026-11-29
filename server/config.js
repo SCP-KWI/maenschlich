@@ -63,7 +63,8 @@ export const config = {
     chatSeconds: int("CHAT_SEKUNDEN", 120),
     verdictSeconds: int("URTEIL_SEKUNDEN", 40),
     revealSeconds: int("AUFLOESUNG_SEKUNDEN", 12),
-    startSeconds: int("START_SEKUNDEN", 5),
+    startSeconds: int("START_SEKUNDEN", 5), // nach einem Neustart des Servers
+    leadSeconds: int("VORLAUF_SEKUNDEN", 20), // vom Rundenstart bis zum ersten Gespräch
     graceSeconds: int("WIEDERVERBINDEN_SEKUNDEN", 20),
   },
   // Preise Claude Sonnet 5.5, USD pro 1 Mio. Tokens.

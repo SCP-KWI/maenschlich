@@ -102,6 +102,26 @@ Beispiel: «Du bist Herr Schaffner, unser Informatiklehrer.» → «Der Bot spie
 - Die Checkbox «Ohne Verzögerung» im Testchat ist standardmässig aus. Ist sie an, kommt die Antwort nach etwa 1.5 s (Antwortzeit der API).
 - Wer aussetzt, sieht die Restzeit jetzt live herunterzählen. Dasselbe gilt nach der Auflösung bis zum nächsten Gespräch.
 
+## 3c. Vielfältigere Bots, Emojis, Rundenstart (Version 1.2)
+
+Rückmeldung aus dem Probelauf: Die Bots waren leicht zu erkennen und klangen alle ähnlich (korrekt, höflich, ordentlich). Der Rahmen verlangt jetzt, den beschriebenen Stil genau umzusetzen und nie korrekter zu schreiben als beschrieben. Stil-Test (`test/stil.mjs`, je drei Fragen):
+
+| Team-Prompt (Ton) | Beispiel-Antwort auf «was machsch am wochenende?» |
+|---|---|
+| ohne Angabe | «glaub nix grosses, chillä und vllt mit friends abmachä» / «und du?» |
+| Jugendsprache, nie Satzzeichen | «ka bro» / «wahrschinli valo zocke» / «du» |
+| extrem viele Emojis | «hmmm 🤔 am samschtig tanzä und denn lunä ufe spaziergang 🐶✨» |
+| krass viele Tippfehler | «wahrscheinlcih weider im stall, mein pferd mus bewgt werden» |
+| manchmal Unsinn | «banane» / «hahaha sorry» / «ehrlich? gamä und schlafe …» |
+| viele Abkürzungen | «wmd? ka no nöd genau, vllt mit de kollege is stadion. hopp fcz» |
+| mehrere Nachrichten | drei kurze Blasen hintereinander |
+
+Danach liefen Rahmen-Test (9 Fälle × 2) und Regel-Check (38 Prompts) nochmals: 0 Verstösse, 0 Fehlalarme. Unit-Tests 26/26 und die Klassen-Simulation sind ebenfalls bestanden.
+
+Im Browser geprüft:
+- Der Emoji-Knopf fügt an der Cursor-Stelle ein, die Auswahl bleibt für mehrere Emojis offen.
+- Die Startwarnung auf der Team-Seite zählt herunter und wechselt rechtzeitig zur Startseite. Dort ist das Team schon gewählt, und die Person ist vor dem ersten Gespräch in der Runde.
+
 ## 4. Coach (ein echter Aufruf)
 
 Eingabe: ein schwacher Prompt («freundlich und hilfsbereit»), 4 Begründungen («zu perfekte Rechtschreibung», «antwortet immer mit einer Gegenfrage» …) und ein Verlauf. Der Coach gab drei Vorschläge mit Beleg aus den Daten, je einem Teil zugeordnet (Umfang und Grenzen: Wissen und Kopfrechnen; Ton: zu korrekt, «klingt nach Kundendienst»; Nutzer\*innen: nicht nur Gegenfragen). Er lieferte keine fertigen Sätze. Dauer 7.7 s, Kosten 0.012 USD.

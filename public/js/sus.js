@@ -1,6 +1,6 @@
 // Startseite der SuS: Klassencode, Wartezimmer (je nach Phase) und die Runde (WebSocket).
 
-import { $, el, zeige, api, speicher, zufallsId, countdown, mmss, ChatAnzeige, fehlerText } from "./gemeinsam.js";
+import { $, el, zeige, api, speicher, zufallsId, countdown, mmss, ChatAnzeige, fehlerText, emojiKnopf } from "./gemeinsam.js";
 
 const KEY = { code: "maenschlich.code", pid: "maenschlich.pid", team: "maenschlich.team", meinTeam: "maenschlich.meinTeam" };
 
@@ -21,6 +21,7 @@ const zustand = {
 speicher.set(KEY.pid, zustand.pid);
 
 const chat = new ChatAnzeige($("#verlauf"), $("#tippt"));
+emojiKnopf($("#eingabe-nachricht"));
 
 // ---------- Start ----------
 

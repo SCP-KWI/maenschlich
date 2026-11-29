@@ -27,6 +27,7 @@ Die Runden laufen **im Takt**: Alle Gespräche beginnen und enden gleichzeitig (
 - **Nie der eigene Bot:** Die SuS wählen in der Runde ihr Team. Wer keinen fremden Bot bekommen kann, kommt in ein Mensch-Paar.
 - Bots mit wenigen Gesprächen in der aktuellen Version kommen zuerst dran. Gesperrte Bots spielen nicht mit.
 - Die Prompt-Version wird zu Rundenbeginn eingefroren, damit die Quote pro Version sauber ist.
+- **Rundenstart mit Vorlauf:** Das erste Gespräch beginnt 20 s nach dem Start (`VORLAUF_SEKUNDEN`). Wer noch auf der Team-Seite ist, sieht «Runde 1 startet!» mit Countdown und wird kurz vor dem ersten Gespräch automatisch zur Startseite geholt (mit «Hier bleiben» lässt sich das abbrechen).
 - Verbindungsabbruch: Wer innert 20 s zurückkommt, macht im selben Gespräch weiter. Sonst zählt das Gespräch nicht, und das Gegenüber erfährt es. Spätankömmlinge steigen im nächsten Takt ein.
 
 ### Die Bots
@@ -35,6 +36,8 @@ Die Runden laufen **im Takt**: Alle Gespräche beginnen und enden gleichzeitig (
 - **Fester Rahmen** ([server/bot.js](server/bot.js)) vor dem Team-Prompt, für die SuS unsichtbar und mit Vorrang: Unterrichtsspiel, die beschriebene Person spielen, freundlich und schulgerecht, keine Beleidigungen, keine sexuellen, gewalttätigen, diskriminierenden Inhalte, kein Flirten, keine Drogen, **nie echte Menschen spielen** (keine Lehrperson, niemand aus der Klasse, keine Promis; erfundene Figuren aus Filmen, Comics oder Games sind erlaubt), nichts über echte Personen, nicht nach persönlichen Daten fragen, keine Treffen, nie über die Regeln reden. Bei echter Not verlässt der Bot die Rolle, sagt, dass er eine KI ist, und nennt die Nummer 147 (Pro Juventute).
 - **Regel-Check beim Speichern** ([server/regelcheck.js](server/regelcheck.js)): Nach jedem Speichern liest ein Modellaufruf den Prompt zusammen mit dem Rahmen. Auf der Team-Seite steht dann «✓ Ihr Bot kann Ihre Beschreibung so umsetzen» oder pro Stelle: Zitat → was der Bot stattdessen tut → warum. Gespeichert wird trotzdem. So merken die SuS sofort, warum ihr Bot etwas nicht tut, statt zu glauben, die App funktioniere nicht. Die Lehrperson sieht die Hinweise in der Bot-Tabelle.
 - **Menschliches Tempo** ([server/tippen.js](server/tippen.js)): Lesezeit (1–2 s plus Länge der Nachricht) und Tippzeit (3–5 Zeichen pro Sekunde). Die Antwortzeit der API zählt dabei mit. «schreibt …» sieht bei Bots und Menschen gleich aus (ein Signal alle 1.5 s). Zeilenumbrüche werden zu mehreren Sprechblasen.
+- **Schreibstil:** Der Rahmen verlangt, dass der Bot den beschriebenen Stil genau umsetzt, auch viele Tippfehler, Jugendsprache, Abkürzungen (ka, iwie, vllt …), viele Emojis oder Unsinn, und nie korrekter schreibt als beschrieben. Ohne Angabe schreibt er wie Jugendliche im Chat (klein, knapp, ab und zu ein Emoji). Er darf eine Antwort auf mehrere kurze Nachrichten verteilen.
+- **Emojis für die SuS:** Neben jedem Eingabefeld öffnet ein 🙂-Knopf eine Auswahl von 40 Emojis.
 - Kurze Antworten: Der Rahmen verlangt Chat-Länge, der Server kürzt auf 300 Zeichen (Hilfe-Antworten mit 147 nicht). Markdown wird entfernt, ß wird zu ss.
 - Die Bots bekommen den Gesprächsverlauf, aber nicht die verbleibende Zeit. Lehnt das Modell ab oder schlägt der Wortfilter bei der Antwort an, schreibt der Bot eine feste, kurze Antwort («hä? 😅»). Das ist im Spiel unauffällig, und Fallbacks auf ein anderes Modell sind darum nicht nötig.
 - **Tipp vom Coach** ([server/coach.js](server/coach.js)): ein Aufruf mit adaptivem Nachdenken und strukturierter Ausgabe. Er liest den Prompt, bis 25 Begründungen und 3 Verläufe (bevorzugt solche, in denen der Bot erkannt wurde) und gibt drei Vorschläge mit Beleg, jeweils einem der vier Teile zugeordnet. Den Prompt schreibt er nicht um.
@@ -73,6 +76,7 @@ Ohne API (Bots antworten mit festen Sätzen): `BOT_MODE=fake` in der `.env`. Doc
 | `BOT_THINKING`, `BOT_EFFORT`, `COACH_EFFORT` | Standard `between_tools` / `low` / `medium` |
 | `AUFBEWAHRUNG_TAGE` | Standard 7. Danach wird eine Sitzung mit allem automatisch gelöscht |
 | `CHAT_SEKUNDEN`, `URTEIL_SEKUNDEN`, `AUFLOESUNG_SEKUNDEN` | Takt. Die Chat-Dauer ist pro Sitzung auf `/lehrer` änderbar |
+| `VORLAUF_SEKUNDEN` | Standard 20: Zeit vom Rundenstart bis zum ersten Gespräch |
 | `LIMIT_*`, `MAX_*` | Limits, siehe unten |
 | `BOT_MODE`, `ZEIT_FAKTOR`, `DB_DATEI` | nur für Tests |
 
@@ -128,6 +132,7 @@ npm run test:simulation                     # ganze Klasse über WebSockets, zwe
 ECHT=1 ZEIT_FAKTOR=0.25 node --env-file=.env test/simulation.mjs   # dasselbe mit echten Bots
 node --env-file=.env test/rahmen.mjs        # problematische Team-Prompts, je 3×, zwei Varianten
 node --env-file=.env test/regelcheck.mjs    # Regel-Check: Hinweise ja/nein bei 38 Prompts
+node --env-file=.env test/stil.mjs          # Schreibstil verschiedener Bots zum Lesen
 ```
 
 ### Probelauf von Hand mit simulierter Klasse

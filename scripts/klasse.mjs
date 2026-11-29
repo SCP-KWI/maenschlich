@@ -236,8 +236,8 @@ for (;;) {
     process.exit(1);
   }
   sitzung = r.data.sitzung;
-  if (sitzung && ["bauen", "ueberarbeiten"].includes(sitzung.phase)) break;
-  console.log(`${zeit()}  Warte auf eine Sitzung in der Phase «Bauen» (jetzt: ${sitzung?.phase ?? "keine Sitzung"}). Eröffnen Sie sie auf /lehrer.`);
+  if (sitzung?.phase === "bauen") break;
+  console.log(`${zeit()}  Warte auf eine Sitzung in der Phase «Bauen» (jetzt: ${sitzung?.phase ?? "keine Sitzung"}). Eröffnen Sie auf /lehrer eine neue Sitzung (oder löschen Sie die alte).`);
   await sleep(5000);
 }
 

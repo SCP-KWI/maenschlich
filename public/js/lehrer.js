@@ -165,7 +165,8 @@ function render() {
   const karte = (zahl, text) => el("div", { class: "karte" }, el("strong", {}, zahl), el("span", { class: "klein" }, text));
   $("#kennzahlen").replaceChildren(
     karte(live.verbunden, `SuS verbunden${live.ohneTeam ? ` (${live.ohneTeam} ohne Team)` : ""}`),
-    karte(t ? `${t.nr} · ${mmss(t.msLeft)}` : "–", t ? { chat: "Takt: Chat", urteil: "Takt: Urteil", aufloesung: "Takt: Auflösung" }[t.phase] : "kein Takt"),
+    karte(t ? `${t.nr} · ${mmss(t.msLeft)}` : live.startIn ? mmss(live.startIn) : "–",
+      t ? { chat: "Takt: Chat", urteil: "Takt: Urteil", aufloesung: "Takt: Auflösung" }[t.phase] : live.startIn ? "bis zum ersten Gespräch" : "kein Takt"),
     karte(t ? `${t.gespraeche}` : "–", t ? `Gespräche, davon ${t.mitMensch} Mensch–Mensch` : "Gespräche im Takt"),
     karte(`${botsBereit} / ${teams.length}`, "Bots bereit / Teams"),
     karte(usd(s.kosten), `Kosten bisher (${s.aufrufe} Modellaufrufe)`),
