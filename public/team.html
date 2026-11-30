@@ -52,6 +52,7 @@
       <div id="teil-bauen" class="tab-teil" role="tabpanel" aria-labelledby="tab-bauen">
         <div class="zwei">
           <form id="form-prompt" class="karte" autocomplete="off">
+            <div id="bearbeitung" class="hinweis" role="status" hidden></div>
             <div class="zeile weit">
               <h2>System-Prompt</h2>
               <label class="klein">Version
@@ -64,7 +65,7 @@
               <summary>So sieht Ihr System-Prompt zusammengesetzt aus</summary>
               <pre id="vorschau" class="vorschau"></pre>
             </details>
-            <p class="zeile weit"><span id="prompt-zeichen" class="klein">0 / 2000</span>
+            <p class="zeile weit"><span id="prompt-zeichen" class="klein">0 / 3000</span>
               <button type="submit" id="btn-speichern">Als neue Version speichern</button></p>
             <p id="prompt-meldung" class="klein" role="status"></p>
             <div id="regelcheck" aria-live="polite"></div>

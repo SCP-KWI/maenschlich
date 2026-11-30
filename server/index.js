@@ -86,6 +86,12 @@ function requireTeam(request, reply) {
   return { team, session: store.session(team.sitzung_id) };
 }
 
+/** Darf dieses Gerät den Prompt ändern? (Bearbeitungs-Schlüssel des Teams) */
+function canEdit(request, team) {
+  const key = String(request.headers["x-teamschluessel"] ?? "");
+  return Boolean(team.schluessel && key && sameSecret(key, team.schluessel));
+}
+
 function requireTeacher(request, reply) {
   const code = String(request.headers["x-lehrercode"] ?? "");
   if (!config.teacherCode || !sameSecret(code, config.teacherCode)) {
@@ -159,11 +165,12 @@ app.post("/api/team", async (request, reply) => {
   let code;
   do code = teamCode();
   while (store.teamByCode(code));
-  const team = store.createTeam(newId(), s.id, name, code);
-  return { id: team.id, code: team.code, name: team.name };
+  // Nur das Gerät, das das Team gründet, bekommt den Bearbeitungs-Schlüssel.
+  const team = store.createTeam(newId(), s.id, name, code, randomBytes(18).toString("base64url"));
+  return { id: team.id, code: team.code, name: team.name, schluessel: team.schluessel };
 });
 
-function teamView(team, session) {
+function teamView(team, session, darfBearbeiten) {
   const versions = store.versionsOfTeam(team.id);
   const inRound = session.phase === "runde";
   return {
@@ -174,6 +181,8 @@ function teamView(team, session) {
     phase: session.phase,
     runde: session.runde,
     gesperrt: Boolean(team.gesperrt),
+    darfBearbeiten,
+    bearbeitungFrei: !team.schluessel,
     loeschenAb: session.loeschen_ab,
     versionen: versions.map((v) => ({
       nr: v.nr, felder: JSON.parse(v.felder), prompt: v.prompt, erstellt: v.erstellt, pruefung: parseCheck(v),
@@ -188,13 +197,24 @@ function teamView(team, session) {
 app.get("/api/team", async (request, reply) => {
   const t = requireTeam(request, reply);
   if (!t) return;
-  return teamView(t.team, t.session);
+  return teamView(t.team, t.session, canEdit(request, t.team));
+});
+
+// Ist die Bearbeitung frei (Lehrperson hat freigegeben, oder altes Team), kann ein Gerät sie übernehmen.
+app.post("/api/team/bearbeiten", async (request, reply) => {
+  const t = requireTeam(request, reply);
+  if (!t) return;
+  if (!checkSimple(`claim:${t.team.id}`, 10)) return reply.code(429).send({ error: "limit" });
+  const key = randomBytes(18).toString("base64url");
+  if (!store.claimKey(t.team.id, key)) return reply.code(409).send({ error: "vergeben" });
+  return { schluessel: key };
 });
 
 app.post("/api/team/version", async (request, reply) => {
   const t = requireTeam(request, reply);
   if (!t) return;
   if (t.session.phase === "runde") return reply.code(409).send({ error: "runde" });
+  if (!canEdit(request, t.team)) return reply.code(403).send({ error: "nur-lesen" });
   if (!checkSimple(`save:${t.team.id}`, 20)) return reply.code(429).send({ error: "limit" });
   const fields = cleanFields(request.body?.felder);
   const prompt = composePrompt(fields);
@@ -396,7 +416,7 @@ app.get("/api/lehrer/sitzung/:id", async (request, reply) => {
     const versions = store.versionsOfTeam(t.id);
     const stats = teamStats(t.id, { withTranscripts: false });
     return {
-      id: t.id, name: t.name, gesperrt: Boolean(t.gesperrt),
+      id: t.id, name: t.name, gesperrt: Boolean(t.gesperrt), bearbeitungFrei: !t.schluessel,
       versionen: versions.map((v) => ({ nr: v.nr, prompt: v.prompt, pruefung: parseCheck(v) })),
       gespraeche: stats.total.gespraeche, menschGehalten: stats.total.menschGehalten,
     };
@@ -455,6 +475,15 @@ app.post("/api/lehrer/sperren", async (request, reply) => {
   const team = store.team(String(request.body?.team ?? ""));
   if (!team) return reply.code(404).send({ error: "team" });
   store.setLocked(team.id, request.body?.gesperrt === true);
+  return { ok: true };
+});
+
+// Bearbeitung freigeben: Danach kann ein anderes Gerät des Teams sie übernehmen.
+app.post("/api/lehrer/freigeben", async (request, reply) => {
+  if (!requireTeacher(request, reply)) return;
+  const team = store.team(String(request.body?.team ?? ""));
+  if (!team) return reply.code(404).send({ error: "team" });
+  store.setKey(team.id, null);
   return { ok: true };
 });
 

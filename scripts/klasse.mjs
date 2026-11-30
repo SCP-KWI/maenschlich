@@ -223,7 +223,7 @@ function onPhase(msg) {
     for (const t of teams) {
       setTimeout(async () => {
         t.version = { ...t.version, ...pick([t.def.v2, t.def.v2, { ...t.def.v2, frei: `${t.def.v2.frei ?? ""} Schreib nie mehr als zwei Sätze.`.trim() }]) };
-        const r = await api("/api/team/version", { method: "POST", headers: { "x-teamcode": t.code }, body: { felder: t.version } });
+        const r = await api("/api/team/version", { method: "POST", headers: { "x-teamcode": t.code, "x-teamschluessel": t.schluessel }, body: { felder: t.version } });
         if (r.status === 200) console.log(`${zeit()}    Team ${t.name}: v${r.data.nr} gespeichert`);
       }, zwischen(20_000, 90_000));
     }
@@ -264,7 +264,7 @@ for (const def of TEAMS.slice(0, Math.ceil(ANZAHL / 2))) {
     continue;
   }
   const team = { ...r.data, def, version: { ...def.v1 } };
-  await api("/api/team/version", { method: "POST", headers: { "x-teamcode": team.code }, body: { felder: team.version } });
+  await api("/api/team/version", { method: "POST", headers: { "x-teamcode": team.code, "x-teamschluessel": team.schluessel }, body: { felder: team.version } });
   teams.push(team);
 }
 console.log(`${zeit()}  ${teams.length} Teams gegründet, je v1 gespeichert: ${teams.map((t) => t.name).join(", ")}`);

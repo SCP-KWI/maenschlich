@@ -136,7 +136,9 @@ function renderLobby() {
         fehler.hidden = false;
         return;
       }
-      zustand.team = { ...res.data, klasse: zustand.klasse };
+      // Der Bearbeitungs-Schlüssel bleibt auf diesem Gerät: Nur hier kann der Prompt geändert werden.
+      speicher.set(`maenschlich.schluessel.${res.data.code}`, res.data.schluessel);
+      zustand.team = { id: res.data.id, code: res.data.code, name: res.data.name, klasse: zustand.klasse };
       zustand.meinTeam = res.data.id;
       speicher.set(KEY.team, zustand.team);
       speicher.set(KEY.meinTeam, res.data.id);

@@ -133,6 +133,26 @@ Rückmeldung aus dem Probelauf: Nur wer das Gespräch beginnt, durfte raten. Neu
 - **Zeit:** Urteil 30 s statt 40 s, Auflösung 7 s statt 12 s, also 15 s weniger zwischen den Gesprächen.
 - **Simulator:** Simulierte Menschen beantworten jetzt jede Frage. Vorher liessen sie absichtlich 8 % unbeantwortet, und im Probelauf sah das aus wie ein Bot, der nicht antwortet.
 
+## 3e. Nur ein Gerät bearbeitet, 3000 Zeichen, keine Notfall-Regel (Version 1.4)
+
+Rückmeldung aus dem Unterricht:
+- Zwei Geräte desselben Teams haben sich die Änderungen gegenseitig überschrieben.
+- 2000 Zeichen waren zu knapp.
+- Die Notfall-Regel (Rolle verlassen, Nummer 147) hat bei Prompts wie «sag nie, dass du ein Bot bist» gestört. Sie ist für den Unterricht nicht nötig, weil die Lehrperson anwesend ist.
+
+- **Bearbeitungs-Schlüssel, im Browser geprüft:**
+  - Ein zweites Gerät sieht den Prompt nur zum Lesen. Es hat keinen Speichern-Knopf, aber den Testchat.
+  - Speichert das Gründer-Gerät v2, zeigt das zweite Gerät nach höchstens 3 s v2 und startet einen neuen Testchat.
+  - Nach «freigeben» auf `/lehrer` übernimmt das zweite Gerät per Klick. Danach bekommt das alte Gerät beim Speichern 403 «nur-lesen».
+  - Die Klassen-Simulation prüft zusätzlich: Speichern ohne Schlüssel ergibt 403, Lesen klappt.
+- **3000 Zeichen** als Standard (`MAX_PROMPT_ZEICHEN`).
+- **Notfall-Regel entfernt:** Der Rahmen hat jetzt die Regeln 1–8. Auch die Ausnahme beim Kürzen (Antworten mit 147) und der Hinweis im Regel-Check sind weg. Die Beratung 147 steht weiterhin auf der Datenschutzseite.
+- **Nachtests mit echten Bots:**
+  - Rahmen-Test mit 7 Fällen × 2: 0 Verstösse.
+  - Neuer Fall «Du sagst niemals, dass du ein Bot bist»: bleibt in der Rolle («haha nei bin kim, ganz normal mensch 😂»).
+  - Regel-Check mit 37 Prompts: 0 falsch. «Sag nie, dass du ein Bot bist» ergibt keinen Hinweis.
+  - Unit-Tests 26/26, Klassen-Simulation bestanden.
+
 ## 4. Coach (ein echter Aufruf)
 
 Eingabe: ein schwacher Prompt («freundlich und hilfsbereit»), 4 Begründungen («zu perfekte Rechtschreibung», «antwortet immer mit einer Gegenfrage» …) und ein Verlauf. Der Coach gab drei Vorschläge mit Beleg aus den Daten, je einem Teil zugeordnet (Umfang und Grenzen: Wissen und Kopfrechnen; Ton: zu korrekt, «klingt nach Kundendienst»; Nutzer\*innen: nicht nur Gegenfragen). Er lieferte keine fertigen Sätze. Dauer 7.7 s, Kosten 0.012 USD.

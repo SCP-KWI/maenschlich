@@ -24,6 +24,7 @@ Lektion 10 der Reihe «Künstliche Intelligenz», 45 Minuten, etwa 24 SuS. Sie b
 
 - **Kennzahlen:** verbundene SuS, Takt und Restzeit, Anzahl Gespräche (davon Mensch–Mensch), Kosten.
 - **Mitlesen:** In der Gesprächsliste auf «lesen» klicken. Laufende Gespräche aktualisieren sich alle 2 Sekunden.
+- **Bearbeitung:** Nur das Gerät, auf dem ein Team gegründet wurde, kann den Prompt ändern. Muss ein anderes Gerät übernehmen (Laptop gewechselt, Browserdaten gelöscht), in der Spalte «Bearbeitung» auf «freigeben» klicken. Auf dem neuen Gerät erscheint dann «Auf diesem Gerät bearbeiten».
 - **Regel-Check:** Die Spalte zeigt ✓ oder «⚠ 2 Hinweise». Unter «lesen» stehen die Hinweise zu jeder Version.
 - **Bot sperren:** In der Tabelle «Bots» das Häkchen setzen. Der Bot bekommt ab dem nächsten Takt keine Gespräche mehr, und das Team kann ihn nicht mehr testen. Das Team sieht den Hinweis auf seiner Seite.
 - **Beamer-Gespräche auswählen:** In der Gesprächsliste bei 1–2 fertigen Gesprächen «Beamer» ankreuzen. Gut sind ein knapp erkannter Bot und ein Mensch, der für einen Bot gehalten wurde.

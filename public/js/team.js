@@ -23,7 +23,13 @@ const PHASE = {
   beendet: "Lektion beendet",
 };
 
-const headers = () => ({ "x-teamcode": zustand.code });
+const schluesselKey = () => `maenschlich.schluessel.${zustand.code}`;
+const headers = () => {
+  const h = { "x-teamcode": zustand.code };
+  const key = speicher.get(schluesselKey());
+  if (key) h["x-teamschluessel"] = key;
+  return h;
+};
 
 // ---------- Code ----------
 
@@ -70,7 +76,8 @@ function poll() {
       if (res.ok) {
         const vorher = zustand.team;
         zustand.team = res.data;
-        const neu = vorher.versionen.length !== res.data.versionen.length;
+        // Auf einem Lese-Gerät immer die neuste Version zeigen
+        const neu = vorher.versionen.length !== res.data.versionen.length || vorher.darfBearbeiten !== res.data.darfBearbeiten;
         render(neu);
         if (neu) neuerTestchat(res.data.versionen.at(-1)?.nr);
       }
@@ -104,7 +111,16 @@ function render(editorNeu) {
   }
   sperre.hidden = !(runde || t.gesperrt || t.phase === "beendet");
 
-  for (const n of document.querySelectorAll("#form-prompt textarea, #form-prompt button, #form-prompt select")) n.disabled = runde;
+  // Prompt ändern darf nur das Gerät mit dem Bearbeitungs-Schlüssel (sonst überschreiben sich
+  // zwei Geräte gegenseitig). Andere Geräte sehen den Prompt und können testen.
+  const lesen = !t.darfBearbeiten;
+  for (const n of document.querySelectorAll("#form-prompt textarea")) {
+    n.disabled = runde;
+    n.readOnly = lesen;
+  }
+  $("#btn-speichern").hidden = lesen;
+  $("#form-prompt select").disabled = runde;
+  bearbeitungHinweis(t);
   for (const n of document.querySelectorAll("#form-test textarea, #form-test button, #btn-coach, #btn-ueben")) n.disabled = runde;
 
   versionsAuswahl();
@@ -137,6 +153,37 @@ $("#version-wahl").addEventListener("change", (e) => {
   }
   ladeVersion(v);
 });
+
+// ---------- Bearbeitung: nur ein Gerät ----------
+
+function bearbeitungHinweis(t) {
+  const box = $("#bearbeitung");
+  if (t.darfBearbeiten) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  if (t.bearbeitungFrei) {
+    box.replaceChildren(
+      el("p", {}, "Niemand bearbeitet den Prompt gerade. Wollen Sie das auf diesem Gerät tun?"),
+      el("button", { type: "button", onclick: bearbeitungUebernehmen }, "Auf diesem Gerät bearbeiten"),
+    );
+  } else {
+    box.replaceChildren(el("p", {},
+      "Nur das Gerät, auf dem das Team gegründet wurde, kann den Prompt ändern. So überschreiben Sie sich nicht gegenseitig. ",
+      "Hier sehen Sie die neuste Version und können sie im Testchat ausprobieren. Muss ein anderes Gerät übernehmen, gibt die Lehrperson die Bearbeitung frei."));
+  }
+}
+
+async function bearbeitungUebernehmen() {
+  const res = await api("/api/team/bearbeiten", { method: "POST", body: {}, headers: headers() });
+  if (res.ok) speicher.set(schluesselKey(), res.data.schluessel);
+  const r = await api("/api/team", { headers: headers() });
+  if (r.ok) {
+    zustand.team = r.data;
+    render(true);
+  }
+}
 
 // ---------- Rundenstart: zur Startseite wechseln ----------
 
@@ -191,7 +238,7 @@ function baueFelder() {
         el("label", { for: `feld-${f.key}` }, f.label),
         el("p", { class: "klein", id: `hilfe-${f.key}` }, f.hilfe),
         el("textarea", { id: `feld-${f.key}`, rows: f.key === "frei" ? "2" : "3", "aria-describedby": `hilfe-${f.key}`,
-                         placeholder: f.beispiel, maxlength: "2000" }),
+                         placeholder: f.beispiel, maxlength: String(zustand.team?.maxPrompt ?? 3000) }),
       ),
     ),
   );
@@ -259,7 +306,7 @@ async function regelcheckAbwarten(nr) {
 function vorschau() {
   const text = zusammensetzen(felderLesen());
   $("#vorschau").textContent = text || "(noch leer)";
-  const max = zustand.team?.maxPrompt ?? 2000;
+  const max = zustand.team?.maxPrompt ?? 3000;
   const z = $("#prompt-zeichen");
   z.textContent = `${text.length} / ${max}`;
   z.classList.toggle("fehler", text.length > max);
@@ -272,6 +319,11 @@ $("#form-prompt").addEventListener("submit", async (e) => {
   const m = $("#prompt-meldung");
   if (!res.ok) {
     m.textContent = fehlerText(res.data);
+    if (res.data.error === "nur-lesen") {
+      const r = await api("/api/team", { headers: headers() });
+      if (r.ok) zustand.team = r.data;
+      render(false);
+    }
     return;
   }
   zustand.dirty = false;

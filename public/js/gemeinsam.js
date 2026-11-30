@@ -183,6 +183,8 @@ export const FEHLER = {
   gesperrt: "Ihr Bot wurde von der Lehrperson gesperrt.",
   leer: "Der Prompt ist noch leer.",
   "zu-lang": "Der Prompt ist zu lang.",
+  "nur-lesen": "Auf diesem Gerät kann der Prompt nicht geändert werden (nur auf dem Gerät, auf dem das Team gegründet wurde).",
+  vergeben: "Ein anderes Gerät bearbeitet den Prompt schon.",
   coach: "Der Coach ist gerade nicht erreichbar. Bitte später nochmals.",
 };
 export const fehlerText = (data) => FEHLER[data?.error] ?? "Etwas ist schiefgelaufen. Bitte nochmals versuchen.";

@@ -144,6 +144,12 @@ cd /opt/phisch_apps/dashboard && docker compose restart
 - [ ] Bei der Schulleitung oder der ICT klären, ob für KI-Tools mit SuS eine Freigabe oder Information nötig ist (Datenschutz Kanton Zürich, IDG). Neu gegenüber dem Wächter: Gesprächsverläufe werden bis zu 7 Tage gespeichert, und die SuS chatten anonym miteinander.
 - [ ] Testen, ob das Schul-WLAN WebSockets durchlässt: Abschlusstest G einmal im Schulnetz machen.
 
+## Update auf Version 1.4
+
+- [ ] In der `.env` auf dem Server `MAX_PROMPT_ZEICHEN=2000` auf `3000` ändern (oder die Zeile löschen, dann gilt 3000).
+- [ ] `git pull && docker compose up -d --build --force-recreate`
+- [ ] Teams aus älteren Sitzungen haben noch keinen Bearbeitungs-Schlüssel: Das erste Gerät, das «Auf diesem Gerät bearbeiten» wählt, übernimmt.
+
 ## Im Betrieb
 
 | Was | Befehl im Ordner `/opt/phisch_apps/maenschlich` |

@@ -1,6 +1,6 @@
 {
   "name": "maenschlich",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Mänschlich – Mensch oder Maschine? Ein Turing-Test für die Klasse mit eigenen Bots (KWI)",
   "type": "module",

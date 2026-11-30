@@ -88,6 +88,8 @@ for (const sql of [
   "ALTER TABLE gespraeche ADD COLUMN urteil_b TEXT",
   "ALTER TABLE gespraeche ADD COLUMN sicher_b INTEGER",
   "ALTER TABLE gespraeche ADD COLUMN begruendung_b TEXT",
+  // Bearbeitungs-Schlüssel (1.4): Nur das Gerät mit dem Schlüssel darf den Prompt ändern.
+  "ALTER TABLE teams ADD COLUMN schluessel TEXT",
 ]) {
   try {
     db.exec(sql);
@@ -112,7 +114,9 @@ const S = {
   deleteSession: q(`DELETE FROM sitzungen WHERE id = ?`),
   expired: q(`SELECT id FROM sitzungen WHERE loeschen_ab < ?`),
 
-  insertTeam: q(`INSERT INTO teams (id, sitzung_id, name, code, erstellt) VALUES (?, ?, ?, ?, ?)`),
+  insertTeam: q(`INSERT INTO teams (id, sitzung_id, name, code, erstellt, schluessel) VALUES (?, ?, ?, ?, ?, ?)`),
+  setKey: q(`UPDATE teams SET schluessel = ? WHERE id = ?`),
+  claimKey: q(`UPDATE teams SET schluessel = ? WHERE id = ? AND schluessel IS NULL`),
   team: q(`SELECT * FROM teams WHERE id = ?`),
   teamByCode: q(`SELECT * FROM teams WHERE code = ?`),
   teamsOfSession: q(`SELECT * FROM teams WHERE sitzung_id = ? ORDER BY erstellt`),
@@ -172,8 +176,8 @@ export const store = {
   deleteSession: (id) => S.deleteSession.run(id),
   expiredSessions: (now) => S.expired.all(now).map((r) => r.id),
 
-  createTeam(id, sessionId, name, code) {
-    S.insertTeam.run(id, sessionId, name, code, Date.now());
+  createTeam(id, sessionId, name, code, schluessel) {
+    S.insertTeam.run(id, sessionId, name, code, Date.now(), schluessel);
     return S.team.get(id);
   },
   team: (id) => S.team.get(id),
@@ -182,6 +186,10 @@ export const store = {
   teamNameTaken: (sid, name) => Boolean(S.teamNameTaken.get(sid, name)),
   countTeams: (sid) => S.countTeams.get(sid).n,
   setLocked: (id, locked) => S.setLocked.run(locked ? 1 : 0, id),
+  /** Bearbeitung freigeben (null) */
+  setKey: (id, key) => S.setKey.run(key, id),
+  /** Schlüssel nur setzen, wenn die Bearbeitung frei ist. @returns {boolean} */
+  claimKey: (id, key) => S.claimKey.run(key, id).changes === 1,
 
   addVersion(teamId, felder, prompt) {
     const last = S.latestVersion.get(teamId);

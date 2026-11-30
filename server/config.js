@@ -54,7 +54,7 @@ export const config = {
     teamsPerSession: int("LIMIT_TEAMS_PRO_SITZUNG", 30),
   },
   maxChatChars: int("MAX_CHAT_ZEICHEN", 200),
-  maxPromptChars: int("MAX_PROMPT_ZEICHEN", 2000),
+  maxPromptChars: int("MAX_PROMPT_ZEICHEN", 3000),
   maxReasonChars: 100,
   maxTeamName: 24,
   historyMessages: 24, // so viele Nachrichten eines Gesprächs bekommt der Bot höchstens

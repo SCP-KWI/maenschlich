@@ -184,7 +184,7 @@ function render() {
 
   // Teams
   setzen($("#teams"), teams, () => [
-    el("thead", {}, el("tr", {}, ...["Team", "Version", "Regel-Check", "Gespräche", "für Mensch gehalten", "Prompt", "Gesperrt"].map((h) => el("th", {}, h)))),
+    el("thead", {}, el("tr", {}, ...["Team", "Version", "Regel-Check", "Gespräche", "für Mensch gehalten", "Prompt", "Bearbeitung", "Gesperrt"].map((h) => el("th", {}, h)))),
     el("tbody", {}, ...(teams.length ? teams.map((tm) =>
       el("tr", {},
         el("td", {}, tm.name),
@@ -193,9 +193,12 @@ function render() {
         el("td", { class: "zahl" }, tm.gespraeche),
         el("td", { class: "zahl" }, tm.gespraeche ? `${tm.menschGehalten} (${prozent(tm.menschGehalten, tm.gespraeche)} %)` : "–"),
         el("td", {}, tm.versionen.length ? el("button", { type: "button", class: "link", onclick: () => promptZeigen(tm) }, "lesen") : "–"),
+        el("td", {}, tm.bearbeitungFrei
+          ? el("span", { class: "badge", title: "Das nächste Gerät des Teams kann die Bearbeitung übernehmen." }, "frei")
+          : el("button", { type: "button", class: "link", onclick: () => freigeben(tm) }, "freigeben")),
         el("td", {}, el("input", { type: "checkbox", checked: tm.gesperrt, "aria-label": `Bot von ${tm.name} sperren`,
           onchange: (e) => sperren(tm.id, e.target.checked) }))))
-      : [el("tr", {}, el("td", { colspan: "7", class: "klein" }, "Noch keine Teams."))])),
+      : [el("tr", {}, el("td", { colspan: "8", class: "klein" }, "Noch keine Teams."))])),
   ]);
 
   // Gespräche
@@ -257,6 +260,12 @@ for (const id of ["#set-dauer", "#set-anteil"]) {
 
 async function sperren(team, gesperrt) {
   await api("/api/lehrer/sperren", { method: "POST", body: { team, gesperrt }, headers: headers() });
+  laden();
+}
+
+async function freigeben(tm) {
+  if (!confirm(`Bearbeitung von Team ${tm.name} freigeben? Das Gerät, das bisher bearbeitet hat, kann danach nicht mehr speichern. Das nächste Gerät des Teams, das «Auf diesem Gerät bearbeiten» wählt, übernimmt.`)) return;
+  await api("/api/lehrer/freigeben", { method: "POST", body: { team: tm.id }, headers: headers() });
   laden();
 }
 

@@ -67,7 +67,7 @@ for (const name of TIERE) {
   const t = (await api("/api/team", { method: "POST", body: { name }, headers: { "x-klassencode": "SIMCODE" } })).data;
   await api("/api/team/version", {
     method: "POST",
-    headers: { "x-teamcode": t.code },
+    headers: { "x-teamcode": t.code, "x-teamschluessel": t.schluessel },
     body: { felder: { persona: `Du bist ${name}-Fan, 17, aus Zürich.`, ton: "kurz, klein geschrieben", nutzer: "Mitschüler*innen", umfang: "nur Alltag" } },
   });
   teams.push(t);
@@ -211,7 +211,7 @@ ereignisse.push("Runde 1 nach dem laufenden Takt beendet");
 for (const t of teams) {
   await api("/api/team/version", {
     method: "POST",
-    headers: { "x-teamcode": t.code },
+    headers: { "x-teamcode": t.code, "x-teamschluessel": t.schluessel },
     body: { felder: { persona: `Du bist ein ${t.name}-Fan, 17, Wiedikon.`, ton: "ganz kurz, tippfehler", nutzer: "Klasse", umfang: "Alltag" } },
   });
 }
@@ -283,6 +283,11 @@ const fertig = ende.gespraeche.filter((g) => g.status === "fertig");
 if (fertig.some((g) => !g.urteile.length || g.urteile.some((u) => !u.begruendung))) fehler.push("fertiges Gespräch ohne Urteil oder Begründung");
 
 const teamStat = (await api("/api/team", { headers: { "x-teamcode": teams[0].code } })).data.statistik;
+// Zweites Gerät ohne Bearbeitungs-Schlüssel: lesen ja, speichern nein
+const fremd = await api("/api/team/version", { method: "POST", headers: { "x-teamcode": teams[0].code }, body: { felder: { persona: "fremd" } } });
+if (fremd.status !== 403) fehler.push(`Speichern ohne Schlüssel ergab ${fremd.status} statt 403`);
+const lesen = await api("/api/team", { headers: { "x-teamcode": teams[0].code } });
+if (lesen.status !== 200 || lesen.data.darfBearbeiten !== false) fehler.push("Gerät ohne Schlüssel kann nicht lesen oder darf fälschlich bearbeiten");
 if (!teamStat || teamStat.versionen.length !== 2) fehler.push("Team-Statistik fehlt oder hat nicht 2 Versionen");
 const fehlerImLog = serverLog.join("").split("\n").filter((l) => /"level":(50|60)|Unbehandelt|TypeError|ReferenceError/.test(l));
 if (fehlerImLog.length) fehler.push(`Fehler im Server-Log: ${fehlerImLog.slice(0, 3).join(" | ")}`);
