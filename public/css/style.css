@@ -229,6 +229,10 @@ label { font-weight: 600; }
 .feld { margin-bottom: 0.9rem; }
 .feld label { display: block; }
 .feld .klein { margin: 0.1rem 0 0.3rem; }
+fieldset.tempo { border: 1px solid var(--rand); border-radius: var(--radius); padding: 0.5rem 0.8rem 0.2rem; }
+fieldset.tempo legend { font-weight: 600; padding: 0 0.3rem; }
+.tempo-wahl { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 0.4rem; }
+.tempo-wahl label { display: flex; flex-direction: column; gap: 0.2rem; flex: 1 1 14rem; }
 .vorschau {
   white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem;
   background: var(--flaeche-2); border-radius: 8px; padding: 0.7rem; max-height: 320px; overflow: auto; margin: 0.4rem 0;

@@ -18,7 +18,7 @@
  *
  * @typedef {object} Bot
  * @property {string} teamId
- * @property {number} count          Gespräche der aktuellen Version (für eine faire Verteilung)
+ * @property {number} count          bisherige Gespräche des Bots in der Sitzung (für den Ausgleich)
  */
 
 function shuffle(list, rng) {
@@ -85,25 +85,56 @@ export function matchTakt(people, bots, opts = {}) {
   }
   for (const p of open) result.waiting.push(p.id);
 
-  // 3) Bots verteilen: nie der eigene, möglichst einer, mit dem man noch nicht gechattet hat,
-  //    sonst der mit den wenigsten Gesprächen.
+  // 3) Bots verteilen, so gleichmässig wie möglich: Immer bekommt der Bot mit den wenigsten
+  //    Gesprächen (bisher in der Sitzung plus in diesem Takt) die nächste Person. Nie der
+  //    eigene Bot. Unter den möglichen Personen zuerst eine, die diesen Bot noch nicht hatte,
+  //    dann eine, deren eigener Bot wenig Gespräche hat (sonst bleibt am Schluss womöglich
+  //    nur ein Team übrig, das ausgerechnet den Bot mit den wenigsten Gesprächen nicht darf).
   const load = new Map(bots.map((b) => [b.teamId, b.count]));
-  for (const p of rest) {
-    const options = shuffle(
-      bots.filter((b) => b.teamId !== p.teamId),
-      rng,
-    ).sort(
-      (a, b) =>
-        Number(p.bots?.has(a.teamId) ?? false) - Number(p.bots?.has(b.teamId) ?? false) ||
-        load.get(a.teamId) - load.get(b.teamId),
-    );
-    if (options.length === 0) {
-      result.waiting.push(p.id);
-      continue;
+  const order = shuffle(bots, rng).map((b) => b.teamId);
+  const ownLoad = (p) => load.get(p.teamId) ?? Infinity;
+  let left = shuffle(rest, rng);
+  const give = (p, teamId) => {
+    load.set(teamId, load.get(teamId) + 1);
+    result.botChats.push({ person: p.id, teamId });
+    left = left.filter((q) => q !== p);
+  };
+  while (left.length > 0) {
+    const ranked = [...order].sort((x, y) => load.get(x) - load.get(y));
+    const low = ranked[0];
+    // Dürfen alle Übrigen den Bot mit den wenigsten Gesprächen nicht (eigenes Team), tauschen:
+    // Eine schon eingeteilte Person bekommt diesen Bot, eine übrige Person deren bisherigen.
+    if (left.every((p) => p.teamId === low)) {
+      const p = left[0];
+      const swap = result.botChats.find(
+        (c) => c.teamId !== p.teamId && people.find((q) => q.id === c.person)?.teamId !== low,
+      );
+      if (swap) {
+        const old = swap.teamId;
+        swap.teamId = low;
+        load.set(low, load.get(low) + 1);
+        load.set(old, load.get(old) - 1);
+        give(p, old);
+        continue;
+      }
     }
-    const pick = options[0].teamId;
-    load.set(pick, load.get(pick) + 1);
-    result.botChats.push({ person: p.id, teamId: pick });
+    let placed = false;
+    for (const teamId of ranked) {
+      const takers = left.filter((p) => p.teamId !== teamId);
+      if (takers.length === 0) continue;
+      takers.sort(
+        (a, b) =>
+          Number(a.bots?.has(teamId) ?? false) - Number(b.bots?.has(teamId) ?? false) ||
+          ownLoad(a) - ownLoad(b),
+      );
+      give(takers[0], teamId);
+      placed = true;
+      break;
+    }
+    if (!placed) {
+      for (const p of left) result.waiting.push(p.id);
+      break;
+    }
   }
   return result;
 }

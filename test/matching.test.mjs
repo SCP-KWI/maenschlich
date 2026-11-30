@@ -29,7 +29,7 @@ function simulate(n, takte, botShare = 0.5, seed = 1) {
   const rng = seeded(seed);
   const { people, bots } = klasse(n);
   const byId = new Map(people.map((p) => [p.id, p]));
-  const stats = { mitMensch: 0, mitBot: 0, eigenerBot: 0, wartend: 0, doppelt: 0, taktAnteile: [] };
+  const stats = { mitMensch: 0, mitBot: 0, eigenerBot: 0, wartend: 0, doppelt: 0, taktAnteile: [], botSpanne: 0 };
   for (let t = 0; t < takte; t++) {
     const r = matchTakt(people, bots, { botShare, rng });
     const seen = new Set();
@@ -56,6 +56,8 @@ function simulate(n, takte, botShare = 0.5, seed = 1) {
       bots.find((b) => b.teamId === teamId).count += 1;
     }
     for (const id of r.waiting) mark(id);
+    const counts = bots.map((b) => b.count);
+    stats.botSpanne = Math.max(stats.botSpanne, Math.max(...counts) - Math.min(...counts));
     stats.wartend += r.waiting.length;
     // Aus Sicht der ratenden Personen: Jedes Paar sind zwei Urteile über einen Menschen.
     stats.mitMensch += 2 * r.pairs.length;
@@ -89,8 +91,7 @@ for (let n = 16; n <= 28; n++) {
       const eigen = p.mitMensch / p.gespraeche;
       assert.ok(eigen > 0.35 && eigen < 0.65, `${p.id}: ${eigen.toFixed(2)} Menschen`);
     }
-    const counts = bots.map((b) => b.count);
-    assert.ok(Math.max(...counts) - Math.min(...counts) <= Math.max(3, 0.25 * Math.max(...counts)), `Bots ${counts}`);
+    assert.ok(stats.botSpanne <= 1, `Bots nach einem Takt um ${stats.botSpanne} auseinander`);
   });
 }
 
@@ -100,6 +101,25 @@ test("Nach 2 Takten hatte jede Person einmal einen Menschen und einmal einen Bot
     assert.equal(p.mitMensch, 1, `${p.id}: ${p.mitMensch}× Mensch`);
     assert.equal(p.gespraeche, 2);
   }
+});
+
+test("Bots ausgeglichen: nach jedem Takt höchstens ein Gespräch Unterschied (24 SuS, 4 Takte)", () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { stats } = simulate(24, 4, 0.5, seed);
+    assert.ok(stats.botSpanne <= 1, `Seed ${seed}: Spanne ${stats.botSpanne}`);
+  }
+});
+
+test("Ein Bot, der später dazukommt, holt auf", () => {
+  const { people, bots } = klasse(24);
+  for (const b of bots) b.count = 3;
+  bots[5].count = 0;
+  const r = matchTakt(people, bots, { botShare: 0.5, rng: seeded(4) });
+  const fuer5 = r.botChats.filter((c) => c.teamId === "t5").length;
+  assert.ok(fuer5 >= 3, `Bot t5 bekommt nur ${fuer5} Gespräche`);
+  for (const c of r.botChats) bots.find((b) => b.teamId === c.teamId).count += 1;
+  const counts = bots.map((b) => b.count);
+  assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `Bots ${counts}`);
 });
 
 test("Ohne Bots: nur Paare, bei ungerader Zahl setzt eine Person aus", () => {

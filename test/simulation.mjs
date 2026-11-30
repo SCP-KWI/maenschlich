@@ -215,6 +215,19 @@ for (const t of teams) {
     body: { felder: { persona: `Du bist ein ${t.name}-Fan, 17, Wiedikon.`, ton: "ganz kurz, tippfehler", nutzer: "Klasse", umfang: "Alltag" } },
   });
 }
+// Team 1 stellt zusätzlich das Tempo ein, dann ändert es nur das Tempo (v3 übernimmt den Regel-Check)
+const tempoTeam = { "x-teamcode": teams[1].code, "x-teamschluessel": teams[1].schluessel };
+const felderT1 = { persona: `Du bist ein ${teams[1].name}-Fan, 17, Wiedikon.`, ton: "ganz kurz, tippfehler", nutzer: "Klasse", umfang: "Alltag" };
+await api("/api/team/version", { method: "POST", headers: tempoTeam, body: { felder: felderT1, tempo: { tippen: "langsam", bedenken: "kurz" } } });
+await sleep(1500);
+const nurTempo = await api("/api/team/version", { method: "POST", headers: tempoTeam, body: { felder: felderT1, tempo: { tippen: "langsam", bedenken: "kurz", abgelenkt: true } } });
+const gleich = await api("/api/team/version", { method: "POST", headers: tempoTeam, body: { felder: felderT1, tempo: { tippen: "langsam", bedenken: "kurz", abgelenkt: true } } });
+const t1 = (await api("/api/team", { headers: tempoTeam })).data;
+const tempoOk = nurTempo.data.nr === 4 && gleich.data.unveraendert === true &&
+  t1.versionen.at(-1).tempo.abgelenkt === true && t1.versionen.at(-1).tempo.tippen === "langsam" &&
+  t1.versionen.at(-1).pruefung?.status === t1.versionen.at(-2).pruefung?.status && t1.versionen[0].tempo.tippen === "normal";
+ereignisse.push(`Team ${teams[1].name}: Tempo eingestellt (v3), nur Tempo geändert (v4), Regel-Check übernommen`);
+
 const gesperrt = teams[5];
 await api("/api/lehrer/sperren", { method: "POST", body: { team: gesperrt.id, gesperrt: true }, headers: LEHRER });
 
@@ -282,6 +295,15 @@ if (offen.length) fehler.push(`${offen.length} Gespräche nach Rundenende noch o
 const fertig = ende.gespraeche.filter((g) => g.status === "fertig");
 if (fertig.some((g) => !g.urteile.length || g.urteile.some((u) => !u.begruendung))) fehler.push("fertiges Gespräch ohne Urteil oder Begründung");
 
+// Ausgleich: Jeder (nicht gesperrte) Bot hat etwa gleich viele Gespräche
+const proTeam = new Map(teams.filter((t) => t !== gesperrt).map((t) => [t.name, 0]));
+for (const g of ende.gespraeche.filter((x) => x.art === "bot" && x.status === "fertig" && proTeam.has(x.team))) {
+  proTeam.set(g.team, proTeam.get(g.team) + 1);
+}
+const spanne = Math.max(...proTeam.values()) - Math.min(...proTeam.values());
+if (spanne > 2) fehler.push(`Bots ungleich verteilt: ${[...proTeam.values()].join(" ")}`);
+if (!tempoOk) fehler.push(`Tempo nicht richtig gespeichert: ${JSON.stringify(t1.versionen.map((v) => [v.nr, v.tempo, v.pruefung?.status]))}`);
+
 const teamStat = (await api("/api/team", { headers: { "x-teamcode": teams[0].code } })).data.statistik;
 // Zweites Gerät ohne Bearbeitungs-Schlüssel: lesen ja, speichern nein
 const fremd = await api("/api/team/version", { method: "POST", headers: { "x-teamcode": teams[0].code }, body: { felder: { persona: "fremd" } } });
@@ -308,6 +330,8 @@ const ergebnis = {
   wiederverbunden: schueler[3].wiederAufgenommen,
   partnerUeberAbbruchInformiert: partnerInfo,
   botsProRunde: proBot,
+  gespraecheProBot: Object.fromEntries(proTeam),
+  tempoGespeichert: tempoOk,
   menschenFuerBotGehalten: report.menschen,
   kosten: ende.sitzung.kosten,
   ereignisse,
@@ -324,6 +348,8 @@ console.log(`  Gegenüber pro Person (Mensch/Bot): ${dabei.map((s) => `${s.gegen
 console.log(`  Mensch-Paare mit zwei Urteilen: ${zweiUrteile}/${paare.length} · «gehalten für» erfahren: ${gehalten}× · Bot beginnt: ${botBeginnt}×`);
 console.log(`  Wiederverbunden und fortgesetzt: ${schueler[3].wiederAufgenommen}×, Partner über Abbruch informiert: ${partnerInfo}`);
 console.log(`  Bots: ${proBot.join(", ")}`);
+console.log(`  Fertige Gespräche pro Bot (ohne gesperrten): ${[...proTeam.values()].join(" ")} → Spanne ${spanne}`);
+console.log(`  Tempo gespeichert und Regel-Check übernommen: ${tempoOk}`);
 console.log(`  Kosten: ${ende.sitzung.kosten.toFixed(4)} USD`);
 for (const e of ereignisse) console.log(`  · ${e}`);
 console.log(fehler.length ? `FEHLER:\n  - ${fehler.join("\n  - ")}` : "Alle Prüfungen bestanden.");

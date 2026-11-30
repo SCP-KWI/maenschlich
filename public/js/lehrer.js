@@ -290,6 +290,7 @@ function promptZeigen(tm) {
     ...[...tm.versionen].reverse().map((v) => el("div", {},
       el("h3", {}, `v${v.nr} `, regelBadge(v)),
       el("pre", { class: "vorschau" }, v.prompt),
+      el("p", { class: "klein" }, `Tempo: ${v.tempo}`),
       v.pruefung?.hinweise?.length
         ? el("ul", { class: "liste klein" }, ...v.pruefung.hinweise.map((h) => el("li", {}, `«${h.zitat}» → ${h.stattdessen} (${h.warum})`)))
         : null)),

@@ -17,7 +17,7 @@ import { coachTips } from "./coach.js";
 import { checkPrompt } from "./regelcheck.js";
 import { cleanFields, composePrompt } from "./prompt.js";
 import { cleanMessage, isOffensive } from "./filter.js";
-import { bubblePlan } from "./tippen.js";
+import { bubblePlan, cleanTempo, tempoOf, describeTempo } from "./tippen.js";
 import { teamStats, sessionReport } from "./auswertung.js";
 import { check, checkSimple, globalChecks, spacing, MINUTE, HOUR, DAY } from "./limits.js";
 
@@ -185,7 +185,8 @@ function teamView(team, session, darfBearbeiten) {
     bearbeitungFrei: !team.schluessel,
     loeschenAb: session.loeschen_ab,
     versionen: versions.map((v) => ({
-      nr: v.nr, felder: JSON.parse(v.felder), prompt: v.prompt, erstellt: v.erstellt, pruefung: parseCheck(v),
+      nr: v.nr, felder: JSON.parse(v.felder), prompt: v.prompt, tempo: tempoOf(v), erstellt: v.erstellt,
+      pruefung: parseCheck(v),
     })),
     // Während einer Runde keine Statistik: Die Teammitglieder spielen gerade selbst mit.
     statistik: inRound ? null : teamStats(team.id),
@@ -220,11 +221,14 @@ app.post("/api/team/version", async (request, reply) => {
   const prompt = composePrompt(fields);
   if (prompt.length < 10) return reply.code(400).send({ error: "leer" });
   if (prompt.length > config.maxPromptChars) return reply.code(400).send({ error: "zu-lang" });
+  const tempo = cleanTempo(request.body?.tempo);
   const last = store.latestVersion(t.team.id);
-  if (last && last.prompt === prompt) return { nr: last.nr, unveraendert: true };
-  const v = store.addVersion(t.team.id, fields, prompt);
-  testChats.delete(t.team.id); // neuer Prompt = neuer Testchat
-  regelCheck(t.session.id, v);
+  const samePrompt = last?.prompt === prompt;
+  if (samePrompt && JSON.stringify(tempoOf(last)) === JSON.stringify(tempo)) return { nr: last.nr, unveraendert: true };
+  // Nur das Tempo geändert: Der Regel-Check der letzten Version gilt weiter.
+  const v = store.addVersion(t.team.id, fields, prompt, tempo, samePrompt ? last.pruefung : null);
+  testChats.delete(t.team.id); // neue Version = neuer Testchat
+  if (!v.pruefung) regelCheck(t.session.id, v);
   return { nr: v.nr };
 });
 
@@ -255,14 +259,14 @@ setInterval(() => {
   for (const [k, v] of practice) if (now - v.touched > 15 * MINUTE) practice.delete(k);
 }, 5 * MINUTE).unref();
 
-async function botTurn(sessionId, prompt, msgs, text, limitKeys) {
+async function botTurn(sessionId, prompt, tempo, msgs, text, limitKeys) {
   const limited = check([...limitKeys, ...globalChecks(config.limits)]);
   if (limited) return { error: "limit", art: limited };
   msgs.push({ von: "f", text });
   const started = Date.now();
   const answer = await askBot(prompt, msgs);
   recordUsage(sessionId, answer.usage);
-  const plan = bubblePlan(answer.text, text, Date.now() - started);
+  const plan = bubblePlan(answer.text, text, Date.now() - started, Math.random, tempo);
   for (const step of plan) msgs.push({ von: "g", text: step.text });
   return { antworten: plan, art: answer.kind };
 }
@@ -280,7 +284,7 @@ app.post("/api/team/test", async (request, reply) => {
   const chat = testChats.get(t.team.id) ?? { msgs: [], touched: 0 };
   chat.touched = Date.now();
   testChats.set(t.team.id, chat);
-  const result = await botTurn(t.session.id, v.prompt, chat.msgs, text, [
+  const result = await botTurn(t.session.id, v.prompt, tempoOf(v), chat.msgs, text, [
     [`test:${t.team.id}:m`, MINUTE, config.limits.testPerMinute, "team"],
     [`test:${t.team.id}:h`, HOUR, config.limits.testPerHour, "team"],
   ]);
@@ -312,7 +316,7 @@ app.post("/api/team/coach", async (request, reply) => {
     .sort((a, b) => Number(a.urteil === "mensch") - Number(b.urteil === "mensch") || b.runde - a.runde)
     .slice(0, 3)
     .map((c) => ({ urteil: c.urteil === "mensch" ? "für Mensch gehalten" : "als Bot erkannt", msgs: c.nachrichten }));
-  const result = await coachTips(v.prompt, stats.urteile.slice(-25), transcripts);
+  const result = await coachTips(v.prompt, describeTempo(tempoOf(v)), stats.urteile.slice(-25), transcripts);
   recordUsage(t.session.id, result.usage);
   if (!result.ok) return reply.code(502).send({ error: "coach" });
   return { tipps: result.tipps, version: v.nr };
@@ -333,7 +337,7 @@ app.post("/api/uebung/start", async (request, reply) => {
   const ms = Math.round(store.session(t.session.id).chat_sekunden * 1000 * config.timeScale);
   practice.set(id, {
     owner: t.team.id, sessionId: t.session.id, teamName: pick.team.name, versionNr: pick.version.nr,
-    prompt: pick.version.prompt, msgs: [], endsAt: Date.now() + ms, touched: Date.now(),
+    prompt: pick.version.prompt, tempo: tempoOf(pick.version), msgs: [], endsAt: Date.now() + ms, touched: Date.now(),
   });
   return { id, msLeft: ms };
 });
@@ -348,7 +352,7 @@ app.post("/api/uebung/nachricht", async (request, reply) => {
   if (!text) return reply.code(400).send({ error: "leer" });
   if (isOffensive(text)) return { blockiert: true };
   game.touched = Date.now();
-  const result = await botTurn(game.sessionId, game.prompt, game.msgs, text, [
+  const result = await botTurn(game.sessionId, game.prompt, game.tempo, game.msgs, text, [
     [`uebung:${t.team.id}:m`, MINUTE, config.limits.chatPerMinute, "team"],
     [`test:${t.team.id}:h`, HOUR, config.limits.testPerHour, "team"],
   ]);
@@ -417,7 +421,7 @@ app.get("/api/lehrer/sitzung/:id", async (request, reply) => {
     const stats = teamStats(t.id, { withTranscripts: false });
     return {
       id: t.id, name: t.name, gesperrt: Boolean(t.gesperrt), bearbeitungFrei: !t.schluessel,
-      versionen: versions.map((v) => ({ nr: v.nr, prompt: v.prompt, pruefung: parseCheck(v) })),
+      versionen: versions.map((v) => ({ nr: v.nr, prompt: v.prompt, tempo: describeTempo(tempoOf(v)), pruefung: parseCheck(v) })),
       gespraeche: stats.total.gespraeche, menschGehalten: stats.total.menschGehalten,
     };
   });

@@ -90,6 +90,8 @@ for (const sql of [
   "ALTER TABLE gespraeche ADD COLUMN begruendung_b TEXT",
   // Bearbeitungs-Schlüssel (1.4): Nur das Gerät mit dem Schlüssel darf den Prompt ändern.
   "ALTER TABLE teams ADD COLUMN schluessel TEXT",
+  // Antworttempo des Bots (1.5), JSON
+  "ALTER TABLE versionen ADD COLUMN tempo TEXT",
 ]) {
   try {
     db.exec(sql);
@@ -124,7 +126,7 @@ const S = {
   countTeams: q(`SELECT count(*) AS n FROM teams WHERE sitzung_id = ?`),
   setLocked: q(`UPDATE teams SET gesperrt = ? WHERE id = ?`),
 
-  insertVersion: q(`INSERT INTO versionen (team_id, nr, felder, prompt, erstellt) VALUES (?, ?, ?, ?, ?)`),
+  insertVersion: q(`INSERT INTO versionen (team_id, nr, felder, prompt, erstellt, tempo, pruefung) VALUES (?, ?, ?, ?, ?, ?, ?)`),
   latestVersion: q(`SELECT * FROM versionen WHERE team_id = ? ORDER BY nr DESC LIMIT 1`),
   version: q(`SELECT * FROM versionen WHERE id = ?`),
   versionsOfTeam: q(`SELECT * FROM versionen WHERE team_id = ? ORDER BY nr`),
@@ -137,6 +139,9 @@ const S = {
   setVerdict: q(`UPDATE gespraeche SET urteil = ?, sicher = ?, begruendung = ? WHERE id = ?`),
   setVerdictB: q(`UPDATE gespraeche SET urteil_b = ?, sicher_b = ?, begruendung_b = ? WHERE id = ?`),
   setBeamer: q(`UPDATE gespraeche SET beamer = ? WHERE id = ?`),
+  botLoad: q(`SELECT team_id, count(*) AS n FROM gespraeche
+              WHERE sitzung_id = ? AND art = 'bot' AND status != 'abgebrochen'
+              GROUP BY team_id`),
   convsOfSession: q(`SELECT g.*, t.name AS team_name, v.nr AS version_nr,
                        (SELECT count(*) FROM nachrichten n WHERE n.gespraech_id = g.id) AS anzahl
                      FROM gespraeche g
@@ -191,10 +196,11 @@ export const store = {
   /** Schlüssel nur setzen, wenn die Bearbeitung frei ist. @returns {boolean} */
   claimKey: (id, key) => S.claimKey.run(key, id).changes === 1,
 
-  addVersion(teamId, felder, prompt) {
+  /** @param {string|null} pruefung Regel-Check übernehmen (wenn nur das Tempo neu ist) */
+  addVersion(teamId, felder, prompt, tempo, pruefung = null) {
     const last = S.latestVersion.get(teamId);
     const nr = (last?.nr ?? 0) + 1;
-    S.insertVersion.run(teamId, nr, JSON.stringify(felder), prompt, Date.now());
+    S.insertVersion.run(teamId, nr, JSON.stringify(felder), prompt, Date.now(), JSON.stringify(tempo), pruefung);
     return S.latestVersion.get(teamId);
   },
   latestVersion: (teamId) => S.latestVersion.get(teamId),
@@ -212,6 +218,8 @@ export const store = {
     (wer === "b" ? S.setVerdictB : S.setVerdict).run(urteil, sicher ? 1 : 0, begruendung, id),
   setBeamer: (id, on) => S.setBeamer.run(on ? 1 : 0, id),
   convsOfSession: (sid) => S.convsOfSession.all(sid),
+  /** Gespräche pro Bot in der Sitzung, ohne abgebrochene. @returns {Map<string, number>} */
+  botLoad: (sid) => new Map(S.botLoad.all(sid).map((r) => [r.team_id, r.n])),
   convsOfTeam: (teamId) => S.convsOfTeam.all(teamId),
   abortRunning: () => S.abortRunning.run(),
 

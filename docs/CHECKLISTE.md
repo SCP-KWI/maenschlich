@@ -150,6 +150,10 @@ cd /opt/phisch_apps/dashboard && docker compose restart
 - [ ] `git pull && docker compose up -d --build --force-recreate`
 - [ ] Teams aus älteren Sitzungen haben noch keinen Bearbeitungs-Schlüssel: Das erste Gerät, das «Auf diesem Gerät bearbeiten» wählt, übernimmt.
 
+## Update auf Version 1.5
+
+- [ ] `git pull && docker compose up -d --build --force-recreate`. An der `.env` ändert sich nichts. Die Datenbank bekommt beim Start die neue Spalte für das Tempo. Ältere Versionen spielen mit dem Standard-Tempo (normal, keine Bedenkzeit).
+
 ## Im Betrieb
 
 | Was | Befehl im Ordner `/opt/phisch_apps/maenschlich` |

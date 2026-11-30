@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 process.env.DB_DATEI = ":memory:";
 const { isOffensive, cleanMessage } = await import("../server/filter.js");
 const { topWords } = await import("../server/auswertung.js");
-const { bubblePlan, splitBubbles } = await import("../server/tippen.js");
+const { bubblePlan, splitBubbles, cleanTempo, describeTempo } = await import("../server/tippen.js");
 const { toMessages, tidy, systemFor } = await import("../server/bot.js");
 const { composePrompt, cleanFields } = await import("../server/prompt.js");
 
@@ -51,6 +51,22 @@ test("Tippzeit wächst mit der Länge, die API-Zeit zählt mit", () => {
   assert.equal(langsameApi.pauseMs, 0);
   assert.ok(langsameApi.typeMs <= 1000);
   assert.deepEqual(splitBubbles("a\nb\nc\nd"), ["a", "b", "c d"]);
+});
+
+test("Tempo der Teams: langsam und mit Bedenkzeit dauert länger, unbekannte Werte werden Standard", () => {
+  const rng = () => 0.5;
+  const text = "a".repeat(40);
+  const total = (t) => bubblePlan(text, "hey", 0, rng, cleanTempo(t)).reduce((s, b) => s + b.pauseMs + b.typeMs, 0);
+  const normal = total({});
+  assert.ok(total({ tippen: "schnell" }) < normal);
+  assert.ok(total({ tippen: "langsam" }) > normal);
+  assert.ok(total({ bedenken: "lang" }) >= normal + 8000);
+  // abgelenkt: rng 0.1 < 0.25, also lange Pause
+  const pause = (t) => bubblePlan(text, "hey", 0, () => 0.1, cleanTempo(t))[0].pauseMs;
+  assert.ok(pause({ abgelenkt: true }) >= pause({}) + 10_000);
+  assert.deepEqual(cleanTempo({ tippen: "turbo", bedenken: "__proto__", abgelenkt: "ja" }),
+    { tippen: "normal", bedenken: "keine", abgelenkt: false });
+  assert.equal(describeTempo(cleanTempo({ tippen: "langsam", abgelenkt: true })), "tippt langsam, Bedenkzeit keine, manchmal abgelenkt");
 });
 
 test("Verlauf für das Modell: Rollen zusammengefasst, beginnt mit user", () => {

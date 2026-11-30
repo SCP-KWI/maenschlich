@@ -118,6 +118,7 @@ function render(editorNeu) {
     n.disabled = runde;
     n.readOnly = lesen;
   }
+  for (const n of document.querySelectorAll("#form-prompt fieldset.tempo :is(select, input)")) n.disabled = runde || lesen;
   $("#btn-speichern").hidden = lesen;
   $("#form-prompt select").disabled = runde;
   bearbeitungHinweis(t);
@@ -246,6 +247,22 @@ function baueFelder() {
     zustand.dirty = true;
     vorschau();
   });
+  for (const id of ["#tempo-tippen", "#tempo-bedenken", "#tempo-abgelenkt"]) $(id).addEventListener("change", () => {
+    zustand.dirty = true;
+    vorschau();
+  });
+}
+
+const TEMPO_STANDARD = { tippen: "normal", bedenken: "keine", abgelenkt: false };
+
+function tempoLesen() {
+  return { tippen: $("#tempo-tippen").value, bedenken: $("#tempo-bedenken").value, abgelenkt: $("#tempo-abgelenkt").checked };
+}
+
+function tempoSetzen(t = TEMPO_STANDARD) {
+  $("#tempo-tippen").value = t.tippen;
+  $("#tempo-bedenken").value = t.bedenken;
+  $("#tempo-abgelenkt").checked = t.abgelenkt;
 }
 
 function felderLesen() {
@@ -254,6 +271,7 @@ function felderLesen() {
 
 function ladeVersion(v) {
   for (const f of FELDER) $(`#feld-${f.key}`).value = v?.felder?.[f.key] ?? "";
+  tempoSetzen(v?.tempo);
   zustand.geladenVersion = v?.nr ?? null;
   zustand.dirty = false;
   if (v) $("#version-wahl").value = String(v.nr);
@@ -315,7 +333,7 @@ function vorschau() {
 
 $("#form-prompt").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const res = await api("/api/team/version", { method: "POST", body: { felder: felderLesen() }, headers: headers() });
+  const res = await api("/api/team/version", { method: "POST", body: { felder: felderLesen(), tempo: tempoLesen() }, headers: headers() });
   const m = $("#prompt-meldung");
   if (!res.ok) {
     m.textContent = fehlerText(res.data);

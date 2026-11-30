@@ -153,6 +153,27 @@ Rückmeldung aus dem Unterricht:
   - Regel-Check mit 37 Prompts: 0 falsch. «Sag nie, dass du ein Bot bist» ergibt keinen Hinweis.
   - Unit-Tests 26/26, Klassen-Simulation bestanden.
 
+## 3f. Tempo einstellbar, Bots gleichmässig verteilt (Version 1.5)
+
+Rückmeldung aus dem Unterricht:
+- Die SuS möchten das Antworttempo ihres Bots selbst einstellen, zum Beispiel Pausen.
+- Ein Bot hatte 5 Gespräche, ein anderer nur 2.
+
+- **Ursachen der ungleichen Verteilung:**
+  - Die Einteilung bevorzugte zuerst Bots, die eine Person noch nicht hatte. Erst danach zählte die Zahl der Gespräche.
+  - Abgebrochene Gespräche zählten mit, obwohl sie keine Rückmeldung bringen.
+  - Gezählt wurde nur pro Runde, die Tabelle der Lehrperson zeigt aber die Summe beider Runden.
+- **Neue Verteilung:** Immer bekommt der Bot mit den wenigsten fertigen Gesprächen in der Sitzung die nächste Person. Wenn alle übrigen Personen ausgerechnet diesen Bot nicht dürfen (eigenes Team), wird getauscht.
+  - Unit-Test über 200 Durchläufe (24 SuS, 4 Takte): nach jedem Takt höchstens 1 Gespräch Unterschied. Vorher waren es bis zu 2 pro Runde.
+  - Über 300 Takte für 16 bis 28 SuS: ebenfalls höchstens 1 Unterschied.
+  - Klassen-Simulation (2 Runden, 25 und 23 SuS, Abbrüche, ein gesperrter Bot): Alle 11 Bots hatten genau 8 fertige Gespräche.
+- **Tempo:** Tippen langsam, normal oder schnell, Bedenkzeit keine, kurz, mittel oder lang, «manchmal abgelenkt». Das Tempo wird mit der Version gespeichert und gilt in den Runden, im Testchat und im Übungsmodus.
+  - Im Browser geprüft: Ohne Bearbeitungs-Schlüssel sind die Regler gesperrt. Nach dem Speichern und Neuladen stehen sie richtig.
+  - Testchat mit «langsam, mittel, abgelenkt» (echte API): 4–7 s bis «schreibt …», dann 14–30 s Tippen.
+  - Nur das Tempo ändern gibt eine neue Version und übernimmt den Regel-Check. Gleiches Tempo noch einmal speichern gibt «keine Änderung». Das prüft die Klassen-Simulation.
+  - Der Coach kennt das Tempo und darf einen Vorschlag dem «Tempo» zuordnen, aber nur wenn Begründungen darauf hinweisen. Ein echter Aufruf ohne Urteile gab drei Vorschläge zu den vier Teilen (8.5 s).
+  - Unit-Tests 29/29.
+
 ## 4. Coach (ein echter Aufruf)
 
 Eingabe: ein schwacher Prompt («freundlich und hilfsbereit»), 4 Begründungen («zu perfekte Rechtschreibung», «antwortet immer mit einer Gegenfrage» …) und ein Verlauf. Der Coach gab drei Vorschläge mit Beleg aus den Daten, je einem Teil zugeordnet (Umfang und Grenzen: Wissen und Kopfrechnen; Ton: zu korrekt, «klingt nach Kundendienst»; Nutzer\*innen: nicht nur Gegenfragen). Er lieferte keine fertigen Sätze. Dauer 7.7 s, Kosten 0.012 USD.

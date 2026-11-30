@@ -61,6 +61,28 @@
             </div>
             <p class="klein">Ihr Bot soll im Chat als 17-jährige Person aus Zürich durchgehen. Füllen Sie die vier Teile aus. Feste Regeln (freundlich, schulgerecht, keine echten Personen, keine persönlichen Daten) gelten immer zusätzlich, die müssen Sie nicht hineinschreiben.</p>
             <div id="felder"></div>
+            <fieldset class="feld tempo">
+              <legend>Tempo</legend>
+              <p class="klein" id="hilfe-tempo">Wie schnell antwortet Ihr Bot? Er liest die Nachricht immer zuerst kurz. Denken Sie daran: Ein Gespräch dauert nur etwa zwei Minuten.</p>
+              <div class="tempo-wahl">
+                <label for="tempo-tippen">Tippen
+                  <select id="tempo-tippen" aria-describedby="hilfe-tempo">
+                    <option value="langsam">langsam (etwa 2 Zeichen pro Sekunde)</option>
+                    <option value="normal" selected>normal (etwa 4 Zeichen pro Sekunde)</option>
+                    <option value="schnell">schnell (etwa 7 Zeichen pro Sekunde)</option>
+                  </select>
+                </label>
+                <label for="tempo-bedenken">Bedenkzeit vor jeder Antwort
+                  <select id="tempo-bedenken" aria-describedby="hilfe-tempo">
+                    <option value="keine" selected>keine</option>
+                    <option value="kurz">kurz (1–3 Sekunden)</option>
+                    <option value="mittel">mittel (3–8 Sekunden)</option>
+                    <option value="lang">lang (8–15 Sekunden)</option>
+                  </select>
+                </label>
+              </div>
+              <label class="schalter"><input type="checkbox" id="tempo-abgelenkt"> Manchmal abgelenkt: Etwa bei jeder vierten Antwort macht der Bot 10–20 Sekunden Pause.</label>
+            </fieldset>
             <details>
               <summary>So sieht Ihr System-Prompt zusammengesetzt aus</summary>
               <pre id="vorschau" class="vorschau"></pre>
@@ -77,7 +99,7 @@
               <button type="button" class="link" id="btn-test-neu">Neuer Testchat</button>
             </div>
             <p class="klein" id="test-info">Speichern Sie zuerst eine Version.</p>
-            <label class="klein schalter"><input type="checkbox" id="test-sofort"> Ohne Verzögerung (Antworten sofort zeigen, im Spiel tippt der Bot immer im menschlichen Tempo)</label>
+            <label class="klein schalter"><input type="checkbox" id="test-sofort"> Ohne Verzögerung (Antworten sofort zeigen, im Spiel gilt immer das eingestellte Tempo)</label>
             <div class="chat">
               <div id="test-verlauf" class="verlauf" aria-live="polite"></div>
               <div id="test-tippt" class="tippt"></div>

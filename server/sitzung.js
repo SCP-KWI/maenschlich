@@ -11,7 +11,7 @@ import { config } from "./config.js";
 import { store } from "./db.js";
 import { matchTakt } from "./matching.js";
 import { askBot } from "./bot.js";
-import { bubblePlan } from "./tippen.js";
+import { bubblePlan, tempoOf } from "./tippen.js";
 import { cleanMessage, isOffensive } from "./filter.js";
 import { check, globalChecks, MINUTE } from "./limits.js";
 
@@ -62,7 +62,6 @@ class Live {
     this.timer = null;
     this.stopAfterTakt = null; // Zielphase, wenn die Runde nach dem Takt enden soll
     this.frozen = new Map(); // teamId -> versionId (eingefroren zu Rundenbeginn)
-    this.botLoad = new Map(); // teamId -> Gespräche in dieser Runde
     this.firstTaktAt = 0;
   }
 
@@ -155,7 +154,6 @@ class Live {
 
   startRound() {
     this.frozen.clear();
-    this.botLoad.clear();
     for (const team of store.teamsOfSession(this.sessionId)) {
       const v = store.latestVersion(team.id);
       if (v) this.frozen.set(team.id, v.id);
@@ -236,11 +234,18 @@ class Live {
 
   // ---------- Takt ----------
 
+  /**
+   * Bots für den nächsten Takt. Die Zahl ihrer Gespräche in der ganzen Sitzung (ohne
+   * abgebrochene, also so, wie die Lehrperson sie sieht) dient dem Ausgleich: Wer weniger hatte,
+   * ist zuerst dran.
+   */
   availableBots() {
-    const locked = new Set(store.teamsOfSession(this.sessionId).filter((t) => t.gesperrt).map((t) => t.id));
+    const teams = store.teamsOfSession(this.sessionId);
+    const locked = new Set(teams.filter((t) => t.gesperrt).map((t) => t.id));
+    const load = store.botLoad(this.sessionId);
     return [...this.frozen.entries()]
       .filter(([teamId]) => !locked.has(teamId))
-      .map(([teamId, versionId]) => ({ teamId, versionId, count: this.botLoad.get(teamId) ?? 0 }));
+      .map(([teamId, versionId]) => ({ teamId, versionId, count: load.get(teamId) ?? 0 }));
   }
 
   startTakt() {
@@ -259,9 +264,10 @@ class Live {
 
     const create = (art, a, b, teamId) => {
       const versionId = teamId ? this.frozen.get(teamId) : null;
+      const version = versionId ? store.version(versionId) : null;
       const conv = {
         id: newId(), art, a: a.id, b: b?.id ?? null, teamId, versionId,
-        prompt: versionId ? store.version(versionId)?.prompt : null,
+        prompt: version?.prompt ?? null, tempo: tempoOf(version),
         msgs: [], status: "chat", verdicts: { a: null, b: null }, botBusy: false,
       };
       store.createConv(conv.id, this.sessionId, s.runde, takt.nr, art, teamId, versionId);
@@ -278,7 +284,6 @@ class Live {
         b.partner.add(a.id);
       } else {
         a.bots.add(teamId);
-        this.botLoad.set(teamId, (this.botLoad.get(teamId) ?? 0) + 1);
         // Schreibt der Mensch nicht innert 5–10 s, beginnt der Bot das Gespräch.
         setTimeout(() => {
           if (conv.status === "chat" && conv.msgs.length === 0) this.botReply(conv);
@@ -492,7 +497,7 @@ class Live {
         recordUsage(this.sessionId, answer.usage);
         if (conv.status !== "chat") return;
         const human = () => this.people.get(conv.a);
-        for (const step of bubblePlan(answer.text, incoming, Date.now() - started)) {
+        for (const step of bubblePlan(answer.text, incoming, Date.now() - started, Math.random, conv.tempo)) {
           await sleep(step.pauseMs);
           if (conv.status !== "chat") return;
           // «schreibt …» wie bei Menschen: ein Signal jetzt und alle 1.5 s.
