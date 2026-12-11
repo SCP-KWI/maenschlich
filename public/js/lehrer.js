@@ -21,7 +21,8 @@ function setzen(node, daten, bauen) {
   const key = JSON.stringify(daten);
   if (node.dataset.key === key) return;
   node.dataset.key = key;
-  node.replaceChildren(...bauen());
+  // replaceChildren schreibt null als Text «null»: leere Einträge weglassen.
+  node.replaceChildren(...bauen().filter((x) => x != null && x !== false));
 }
 const prozent = (x, y) => (y ? Math.round((x / y) * 100) : 0);
 
@@ -76,12 +77,13 @@ async function liste() {
   const res = await api("/api/lehrer/sitzungen", { headers: headers() });
   if (!(await geschuetzt(res)) || !res.ok) return;
   $("#btn-abmelden").hidden = false;
-  const { klassen, sitzungen } = res.data;
+  const { klassen, klassencodes, sitzungen } = res.data;
   $("#klassen").replaceChildren(
     ...klassen.map((k) => {
       const offen = sitzungen.find((s) => s.klasse === k && s.phase !== "beendet");
       return el("div", { class: "karte" },
         el("h2", {}, `Klasse ${k}`),
+        el("p", {}, "Klassencode: ", el("span", { class: "code-anzeige" }, (klassencodes?.[k] ?? []).join(" oder ") || "–")),
         offen
           ? el("p", {}, el("span", { class: "badge an" }, PHASE[offen.phase]), ` ${offen.teams} Teams · seit ${datum(offen.erstellt)}`)
           : el("p", { class: "klein" }, "Keine offene Sitzung."),
@@ -139,6 +141,10 @@ $("#btn-zurueck").addEventListener("click", liste);
 function render() {
   const { sitzung: s, live, teams, gespraeche } = zustand.daten;
   $("#s-titel").textContent = `Klasse ${s.klasse}`;
+  setzen($("#s-code"), [s.klassencodes.join()], () => [
+    "Klassencode: ", el("span", { class: "code-anzeige gross-code" }, s.klassencodes.join(" oder ") || "–"),
+    el("span", { class: "klein" }, ` · Adresse: ${location.host}`),
+  ]);
   document.title = `Lehrperson · ${s.klasse}`;
 
   // Phasen
@@ -161,7 +167,7 @@ function render() {
       ? "Die Runde endet nach diesem Takt (Gespräch, Urteil und Auflösung laufen noch zu Ende)."
       : runde
         ? "Zum Beenden der Runde auf «Überarbeiten» oder «Auswertung» klicken. Der laufende Takt wird zu Ende gespielt."
-        : `Phase: ${PHASE[s.phase]}. Klassencode für die SuS: wie in der .env.`;
+        : `Phase: ${PHASE[s.phase]}.`;
 
   if (document.activeElement !== $("#set-dauer")) $("#set-dauer").value = String(s.chatSekunden);
   if (document.activeElement !== $("#set-anteil")) {

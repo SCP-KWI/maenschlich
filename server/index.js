@@ -380,11 +380,16 @@ app.post("/api/lehrer/login", async (request, reply) => {
   return { ok: true };
 });
 
+/** Klassencodes einer Klasse (nur für die Lehrperson, damit sie ihn an die Tafel schreiben kann). */
+const codesVon = (klasse) => [...config.classCodes].filter(([, k]) => k === klasse).map(([code]) => code);
+
 app.get("/api/lehrer/sitzungen", async (request, reply) => {
   if (!requireTeacher(request, reply)) return;
   const all = store.sessions();
+  const klassen = [...new Set(config.classCodes.values())];
   return {
-    klassen: [...new Set(config.classCodes.values())],
+    klassen,
+    klassencodes: Object.fromEntries(klassen.map((k) => [k, codesVon(k)])),
     sitzungen: all.map((s) => ({
       id: s.id, klasse: s.klasse, erstellt: s.erstellt, loeschenAb: s.loeschen_ab, phase: s.phase,
       runde: s.runde, teams: store.countTeams(s.id), kosten: cost(s),
@@ -431,7 +436,7 @@ app.get("/api/lehrer/sitzung/:id", async (request, reply) => {
   }));
   return {
     sitzung: {
-      id: s.id, klasse: s.klasse, phase: s.phase, runde: s.runde, chatSekunden: s.chat_sekunden,
+      id: s.id, klasse: s.klasse, klassencodes: codesVon(s.klasse), phase: s.phase, runde: s.runde, chatSekunden: s.chat_sekunden,
       botAnteil: s.bot_anteil, erstellt: s.erstellt, loeschenAb: s.loeschen_ab, kosten: cost(s), aufrufe: s.aufrufe,
     },
     live: live.snapshot(),

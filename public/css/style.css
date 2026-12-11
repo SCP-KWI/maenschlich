@@ -325,3 +325,8 @@ body.beamer main { max-width: 1400px; }
 }
 .emoji-panel .emoji:hover, .emoji-panel .emoji:focus-visible { background: var(--flaeche-2); }
 @media (max-width: 420px) { .emoji-panel { grid-template-columns: repeat(7, 2.3rem); } }
+
+/* Klassencode auf der Lehrpersonen-Seite */
+.klassencode-zeile { margin: 0.2rem 0 1rem; }
+.code-anzeige { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; letter-spacing: 0.08em; font-size: 1.1rem; }
+.gross-code { font-size: 2rem; }

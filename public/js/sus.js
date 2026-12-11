@@ -434,8 +434,9 @@ function ergebnis(symbol, titel, text, naechsterIn = null, zusatz = null) {
   $("#runde-ergebnis").replaceChildren(
     el("p", { class: "symbol", "aria-hidden": "true" }, symbol),
     el("p", { class: "gross" }, titel),
-    text ? el("p", {}, text) : null,
-    zusatz,
+    // replaceChildren schreibt null als Text «null»: darum "".
+    text ? el("p", {}, text) : "",
+    zusatz ?? "",
     hinweis,
   );
   if (naechsterIn) {

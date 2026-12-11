@@ -61,6 +61,10 @@ for (let i = 0; i < 50; i++) {
 // ---------- Klasse vorbereiten ----------
 
 const sitzung = (await api("/api/lehrer/sitzung", { method: "POST", body: { klasse: "sim" }, headers: LEHRER })).data.id;
+// Klassencode für die Lehrperson (Tafel), nur mit Lehrpersonen-Code
+const klassencodeLP = (await api(`/api/lehrer/sitzung/${sitzung}`, { headers: LEHRER })).data.sitzung.klassencodes;
+const klassencodeListe = (await api("/api/lehrer/sitzungen", { headers: LEHRER })).data.klassencodes;
+const klassencodeOhne = (await api(`/api/lehrer/sitzung/${sitzung}`)).status;
 const TIERE = ["Pinguin", "Fuchs", "Dachs", "Luchs", "Biber", "Eule", "Gämse", "Igel", "Otter", "Wolf", "Steinbock", "Murmeli"];
 const teams = [];
 for (const name of TIERE) {
@@ -263,6 +267,9 @@ for (const s of schueler) {
     } else mensch += 1;
   }
 }
+if (JSON.stringify(klassencodeLP) !== '["SIMCODE"]') fehler.push(`Klassencode in der LP-Ansicht: ${JSON.stringify(klassencodeLP)}`);
+if (JSON.stringify(klassencodeListe) !== '{"sim":["SIMCODE"]}') fehler.push(`Klassencode in der Sitzungsliste: ${JSON.stringify(klassencodeListe)}`);
+if (klassencodeOhne !== 401) fehler.push(`LP-Ansicht ohne Lehrpersonen-Code: ${klassencodeOhne}`);
 if (eigenerBot) fehler.push(`${eigenerBot}× mit dem eigenen Bot verbunden`);
 if (aufGesperrt) fehler.push(`${aufGesperrt}× mit dem gesperrten Bot verbunden`);
 const anteil = mensch / (mensch + bot);
